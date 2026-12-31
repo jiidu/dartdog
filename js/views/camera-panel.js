@@ -12,18 +12,18 @@ import { h } from './dom.js';
 const FRAME_INTERVAL_MS = 100;
 
 const STATUS_TEXT = {
-  preparing: 'Kuvataan tyhjää taulua. Pidä taulu tyhjänä.',
-  ready: 'Valmis. Heitä tikka.',
-  moving: 'Liikettä taululla…',
-  takeout: 'Irrota tikat taulusta.',
+  preparing: 'Learning the empty board. Keep it empty.',
+  ready: 'Ready. Throw a dart.',
+  moving: 'Movement at the board…',
+  takeout: 'Pull the darts out.',
   blocked:
-    'Taulun edessä on jotain tai kamera on liikkunut. Kohdista tarvittaessa uudelleen.',
+    'Something is in front of the board, or the camera has moved. Align again if needed.',
 };
 
 const ERROR_TEXT = {
-  NotAllowedError: 'Kameran käyttö on estetty. Salli kamera selaimen asetuksista.',
-  NotFoundError: 'Kameraa ei löytynyt.',
-  NotReadableError: 'Kamera on toisen ohjelman käytössä.',
+  NotAllowedError: 'Camera access is blocked. Allow it in the browser settings.',
+  NotFoundError: 'No camera found.',
+  NotReadableError: 'Another program is using the camera.',
 };
 
 /** Camera scoring: start, calibration and watching. Reports via onDart(hit) and onTakeout(). */
@@ -42,30 +42,30 @@ export function createCameraPanel({ onDart, onTakeout }) {
 
   const status = h('p', { class: 'camera-status', role: 'status' });
   const deviceSelect = h('select', {
-    'aria-label': 'Kamera',
+    'aria-label': 'Camera',
     onchange: () => start(deviceSelect.value),
   });
-  const startButton = button('Käynnistä kamera', () => start());
-  const stopButton = button('Sammuta', stop);
-  const calibrateButton = button('Kohdista taulu', beginCalibration);
-  const doneButton = button('Kohdistus valmis', finishCalibration, 'primary');
-  const resetButton = button('Taulu on tyhjä, aloita alusta', resetTracker);
+  const startButton = button('Start camera', () => start());
+  const stopButton = button('Turn off', stop);
+  const calibrateButton = button('Align board', beginCalibration);
+  const doneButton = button('Alignment done', finishCalibration, 'primary');
+  const resetButton = button('Board is empty, start over', resetTracker);
   const picture = h('div', { class: 'picture' }, video, overlay);
 
   async function start(deviceId) {
     if (!Camera.isSupported()) {
-      showStatus('Kamera toimii vain HTTPS-osoitteessa tai osoitteessa localhost.');
+      showStatus('The camera works only over HTTPS or on localhost.');
       return;
     }
     stop();
-    showStatus('Käynnistetään kameraa…');
+    showStatus('Starting the camera…');
     try {
       await camera.start(deviceId);
       await listDevices();
     } catch (error) {
       console.warn('Camera start failed', error);
       stop();
-      showStatus(ERROR_TEXT[error.name] ?? `Kamera ei käynnistynyt: ${error.message}`);
+      showStatus(ERROR_TEXT[error.name] ?? `The camera did not start: ${error.message}`);
       return;
     }
     overlay.width = camera.width;
@@ -97,7 +97,7 @@ export function createCameraPanel({ onDart, onTakeout }) {
         h(
           'option',
           { value: device.deviceId, selected: device.deviceId === camera.deviceId },
-          device.label || `Kamera ${index + 1}`,
+          device.label || `Camera ${index + 1}`,
         ),
       ),
     );
@@ -109,7 +109,7 @@ export function createCameraPanel({ onDart, onTakeout }) {
     tips = [];
     isCalibrating = true;
     showStatus(
-      'Raahaa neljä keltaista pistettä tuplarenkaan ulkoreunaan merkittyjen numeroiden väliin.',
+      'Drag the four yellow points to the outer edge of the double ring, between the numbers shown.',
     );
     updateControls();
     redraw();
@@ -119,7 +119,7 @@ export function createCameraPanel({ onDart, onTakeout }) {
     const mapping = currentMapping();
     if (!mapping) {
       beginCalibration();
-      showStatus('Pisteet ovat väärässä järjestyksessä. Raahaa ne merkittyihin kohtiin.');
+      showStatus('The points are in the wrong order. Drag them to the places shown.');
       return;
     }
     save('calibration', handles);
@@ -195,7 +195,7 @@ export function createCameraPanel({ onDart, onTakeout }) {
     element: h(
       'section',
       { class: 'panel camera' },
-      h('h2', {}, 'Kamera'),
+      h('h2', {}, 'Camera'),
       status,
       picture,
       h(

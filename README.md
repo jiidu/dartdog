@@ -1,7 +1,7 @@
-# Dartdog
+# DartDog
 
 A darts scoreboard that runs in the browser. Enter darts with buttons, by clicking a picture of the
-board, or let a camera watch the board and keep score. The user interface is in Finnish.
+board, or let a camera watch the board and keep score.
 
 Everything is local: there is no server-side code, account or tracking. Camera pictures are
 processed in the browser and never saved or sent. The current match, player names and camera
@@ -20,7 +20,7 @@ Open <http://localhost:8080>. Browsers allow the camera only on `localhost` or o
 
 ## Installing on a phone, tablet or computer
 
-Dartdog is a web app that can be installed from the browser and then works offline. It has to be
+DartDog is a web app that can be installed from the browser and then works offline. It has to be
 published on an HTTPS address first: any static file host will do, because there is no build step.
 
 - **Android, Windows, Linux (Chrome, Edge):** _Install app_ in the browser menu
@@ -54,6 +54,9 @@ The detection compares pictures before and after each dart, without machine lear
 cannot see a point hidden behind another dart, so expect to correct some darts by hand.
 
 ## Development
+
+The current version is an alpha. Raise the version in `package.json` and `js/version.js` for every
+release: 0.1.0-alpha, 0.1.1-alpha and so on.
 
 ```
 npm test                          # game rules and dart detection

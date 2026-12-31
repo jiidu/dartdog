@@ -1,8 +1,8 @@
 {
-  "name": "Dartdog",
-  "short_name": "Dartdog",
-  "description": "Darts-pistelasku, myös kameralla",
-  "lang": "fi",
+  "name": "DartDog",
+  "short_name": "DartDog",
+  "description": "Darts scoreboard with optional camera scoring",
+  "lang": "en",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

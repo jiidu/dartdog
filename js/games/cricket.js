@@ -6,16 +6,16 @@ export const MARKS_TO_CLOSE = 3;
 export const cricket = {
   id: 'cricket',
   name: 'Cricket',
-  description: 'Sulje 15–20 ja bull kolmella osumalla ja kerää pisteitä.',
-  statLabel: 'Merkit / vuoro',
+  description: 'Close 15–20 and the bull with three hits each, and collect points.',
+  statLabel: 'MPR',
   fields: [
     {
       key: 'scoring',
-      label: 'Pisteet',
+      label: 'Points',
       defaultValue: 'standard',
       choices: [
-        { value: 'standard', label: 'Itselle' },
-        { value: 'cutThroat', label: 'Vastustajille (cut-throat)' },
+        { value: 'standard', label: 'To yourself' },
+        { value: 'cutThroat', label: 'To opponents (cut-throat)' },
       ],
     },
   ],

@@ -34,6 +34,8 @@ const FILES = [
   'js/vision/homography.js',
   'js/vision/image.js',
   'js/vision/tracker.js',
+  'js/version.js',
+  'js/views/header.js',
   'js/wake-lock.js',
 ];
 

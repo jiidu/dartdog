@@ -15,7 +15,7 @@ export function renderScoreboard(state) {
 
 function playerCard(state, player, index) {
   const isCurrent = state.winner === null && index === state.current;
-  const average = averagePerVisit(player).toFixed(1).replace('.', ',');
+  const average = averagePerVisit(player).toFixed(1);
   return h(
     'article',
     {
@@ -25,16 +25,18 @@ function playerCard(state, player, index) {
     h('h2', {}, player.name),
     h('p', { class: 'figure' }, state.game.mainFigure(player.game)),
     state.game.id === 'cricket' && cricketMarks(player.game.marks),
-    h('p', { class: 'details' }, roundsText(state.config, player)),
-    h('p', { class: 'details' }, `${state.game.statLabel} ${average}`),
+    h(
+      'p',
+      { class: 'details' },
+      h('span', {}, roundsText(state.config, player)),
+      h('span', {}, `${state.game.statLabel} ${average}`),
+    ),
   );
 }
 
 function roundsText({ legsToWin, setsToWin }, player) {
-  const legs = `Legit ${player.legs}/${legsToWin}`;
-  return setsToWin > 1
-    ? `Setit ${player.sets}/${setsToWin}, ${legs.toLowerCase()}`
-    : legs;
+  const legs = `Legs ${player.legs}/${legsToWin}`;
+  return setsToWin > 1 ? `Sets ${player.sets}/${setsToWin}, ${legs.toLowerCase()}` : legs;
 }
 
 function cricketMarks(marks) {
@@ -48,7 +50,7 @@ function cricketMarks(marks) {
         h('dt', {}, target === BULL ? 'B' : `${target}`),
         h(
           'dd',
-          { 'aria-label': `${marks[target]} osumaa` },
+          { 'aria-label': `${marks[target]} hits` },
           CRICKET_SYMBOLS[marks[target]],
         ),
       ),

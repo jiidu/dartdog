@@ -11,6 +11,7 @@ import {
 import { keepScreenOn } from '../wake-lock.js';
 import { createCameraPanel } from './camera-panel.js';
 import { h } from './dom.js';
+import { createHeader } from './header.js';
 import { createBoardInput, createNumberPad } from './score-input.js';
 import { renderScoreboard } from './scoreboard.js';
 
@@ -29,13 +30,13 @@ export function createPlayView({ initialMatch, onChange, onRematch, onExit }) {
     },
   });
 
-  const undoButton = actionButton('Kumoa', () => update(undoDart(match)));
-  const endVisitButton = actionButton('Loput ohi', () =>
+  const undoButton = actionButton('Undo', () => update(undoDart(match)));
+  const endVisitButton = actionButton('End turn', () =>
     update(endVisitWithMisses(match)),
   );
-  const exitButton = actionButton('Lopeta peli', () => {
+  const exitButton = actionButton('End game', () => {
     const isUnfinished = match.darts.length > 0 && replay(match).winner === null;
-    if (!isUnfinished || window.confirm('Lopetetaanko keskeneräinen peli?')) {
+    if (!isUnfinished || window.confirm('End the unfinished game?')) {
       onExit();
     }
   });
@@ -79,16 +80,17 @@ export function createPlayView({ initialMatch, onChange, onRematch, onExit }) {
     element: h(
       'main',
       { class: 'play' },
+      createHeader(exitButton),
       summary,
       h(
         'div',
         { class: 'controls' },
         createNumberPad(enterHit),
-        h('div', { class: 'pad-row actions' }, undoButton, endVisitButton, exitButton),
+        h('div', { class: 'pad-row actions' }, undoButton, endVisitButton),
         h(
           'details',
           {},
-          h('summary', {}, 'Merkitse taulusta'),
+          h('summary', {}, 'Score on the board'),
           createBoardInput(enterHit),
         ),
         camera.element,
@@ -123,18 +125,22 @@ function renderVisit(state, correctedDart, onSelect) {
   const hint =
     correctedDart === null
       ? state.game.hint(player.game, config.options, dartsLeft)
-      : 'Merkitse oikea tulos valitun tilalle';
+      : 'Enter the right score';
   return h(
     'section',
     { class: 'visit' },
-    h('h3', {}, `Vuorossa ${player.name}`),
+    h(
+      'div',
+      { class: 'visit-header' },
+      h('h3', {}, `${player.name} to throw`),
+      h('p', { class: 'hint', role: 'status' }, hint),
+    ),
     h(
       'div',
       { class: 'darts' },
       slots,
       h('span', { class: 'total' }, `${visitTotal(visit)}`),
     ),
-    h('p', { class: 'hint', role: 'status' }, hint),
     lastVisit && !isCurrentCorrectable
       ? renderLastVisit(lastVisit, players, correctedDart, onSelect)
       : h('div', { class: 'last-visit' }),
@@ -142,7 +148,7 @@ function renderVisit(state, correctedDart, onSelect) {
 }
 
 function renderLastVisit(visit, players, correctedDart, onSelect) {
-  const result = visit.isBust ? 'yli, ei pisteitä' : `yhteensä ${visitTotal(visit)}`;
+  const result = visit.isBust ? 'bust' : `total ${visitTotal(visit)}`;
   return h(
     'div',
     { class: 'last-visit' },
@@ -157,7 +163,7 @@ function dartButton(hit, index, correctedDart, onSelect) {
     {
       type: 'button',
       class: 'dart',
-      'aria-label': `Korjaa ${hitLabel(hit)}`,
+      'aria-label': `Correct ${hitLabel(hit)}`,
       'aria-pressed': `${index === correctedDart}`,
       onclick: () => onSelect(index),
     },
@@ -174,11 +180,7 @@ function renderWinner(state, onRematch) {
     'section',
     { class: 'visit winner', role: 'status' },
     h('img', { src: 'icons/logo.svg', alt: '' }),
-    h('h3', {}, `${state.players[state.winner].name} voitti!`),
-    h(
-      'button',
-      { type: 'button', class: 'primary', onclick: onRematch },
-      'Uusi peli samoilla',
-    ),
+    h('h3', {}, `${state.players[state.winner].name} wins!`),
+    h('button', { type: 'button', class: 'primary', onclick: onRematch }, 'Play again'),
   );
 }

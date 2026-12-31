@@ -26,7 +26,7 @@ export function hitValue(hit) {
 
 export function hitLabel(hit) {
   if (hit.sector === 0) {
-    return 'Ohi';
+    return 'Miss';
   }
   if (hit.sector === BULL) {
     return hit.multiplier === 2 ? 'Bull' : '25';

@@ -1,17 +1,18 @@
 import { GAMES, defaultOptions, getGame } from '../games/index.js';
 import { h, setChildren } from './dom.js';
+import { createHeader } from './header.js';
 
 const MAX_PLAYERS = 8;
 const MAX_NAME_LENGTH = 20;
-const ROUND_CHOICES = [1, 2, 3, 4, 5, 6, 7].map((count) => ({
+const ROUND_CHOICES = [1, 2, 3, 4, 5].map((count) => ({
   value: count,
   label: `${count}`,
 }));
 
 /** Settings that apply to every game. */
 const MATCH_FIELDS = [
-  { key: 'legsToWin', label: 'Legejä voittoon', choices: ROUND_CHOICES },
-  { key: 'setsToWin', label: 'Settejä voittoon', choices: ROUND_CHOICES },
+  { key: 'legsToWin', label: 'Legs to win', choices: ROUND_CHOICES },
+  { key: 'setsToWin', label: 'Sets to win', choices: ROUND_CHOICES },
 ];
 
 export function defaultConfig() {
@@ -32,7 +33,7 @@ export function createSetupView({ initialConfig, knownNames, onStart }) {
   const startButton = h(
     'button',
     { type: 'button', class: 'primary start', onclick: () => onStart(config) },
-    'Aloita peli',
+    'Start game',
   );
 
   function addPlayer(rawName) {
@@ -61,7 +62,7 @@ export function createSetupView({ initialConfig, knownNames, onStart }) {
   function renderPlayers() {
     const unusedNames = knownNames.filter((name) => !config.players.includes(name));
     setChildren(playerSection, [
-      h('h2', {}, 'Pelaajat'),
+      h('h2', {}, 'Players'),
       h(
         'ol',
         { class: 'player-list' },
@@ -74,10 +75,10 @@ export function createSetupView({ initialConfig, knownNames, onStart }) {
               'button',
               {
                 type: 'button',
-                'aria-label': `Poista ${name}`,
+                'aria-label': `Remove ${name}`,
                 onclick: () => removePlayer(index),
               },
-              'Poista',
+              'Remove',
             ),
           ),
         ),
@@ -86,13 +87,13 @@ export function createSetupView({ initialConfig, knownNames, onStart }) {
       unusedNames.length > 0 &&
         h(
           'div',
-          { class: 'chips', 'aria-label': 'Aiemmat pelaajat' },
+          { class: 'chips', 'aria-label': 'Earlier players' },
           unusedNames.map((name) =>
             h('button', { type: 'button', onclick: () => addPlayer(name) }, `+ ${name}`),
           ),
         ),
       config.players.length > 1 &&
-        h('button', { type: 'button', onclick: shufflePlayers }, 'Arvo järjestys'),
+        h('button', { type: 'button', onclick: shufflePlayers }, 'Shuffle order'),
     ]);
     startButton.disabled = config.players.length === 0;
   }
@@ -107,11 +108,11 @@ export function createSetupView({ initialConfig, knownNames, onStart }) {
     const game = getGame(config.gameId);
     const gameField = {
       key: 'gameId',
-      label: 'Peli',
+      label: 'Game',
       choices: GAMES.map(({ id, name }) => ({ value: id, label: name })),
     };
     ruleSection.replaceChildren(
-      h('h2', {}, 'Säännöt'),
+      h('h2', {}, 'Rules'),
       choiceField(gameField, config.gameId, selectGame),
       h('p', { class: 'note' }, game.description),
       ...game.fields.map((field) =>
@@ -132,12 +133,7 @@ export function createSetupView({ initialConfig, knownNames, onStart }) {
   return h(
     'main',
     { class: 'setup' },
-    h(
-      'header',
-      { class: 'masthead' },
-      h('img', { src: 'icons/logo.svg', alt: '' }),
-      h('h1', {}, 'Dartdog'),
-    ),
+    createHeader(),
     h('div', { class: 'setup-columns' }, playerSection, ruleSection),
     startButton,
   );
@@ -145,8 +141,8 @@ export function createSetupView({ initialConfig, knownNames, onStart }) {
 
 function playerForm(addPlayer, isFull) {
   const input = h('input', {
-    'aria-label': 'Pelaajan nimi',
-    placeholder: isFull ? 'Pelaajia on enimmäismäärä' : 'Pelaajan nimi',
+    'aria-label': 'Player name',
+    placeholder: isFull ? 'No more players fit' : 'Player name',
     maxlength: MAX_NAME_LENGTH,
     autocomplete: 'off',
     disabled: isFull,
@@ -159,7 +155,7 @@ function playerForm(addPlayer, isFull) {
     'form',
     { class: 'add-player', onsubmit: submit },
     input,
-    h('button', { type: 'submit', disabled: isFull }, 'Lisää'),
+    h('button', { type: 'submit', disabled: isFull }, 'Add'),
   );
 }
 

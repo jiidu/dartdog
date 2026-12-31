@@ -6,8 +6,8 @@ import { h } from './dom.js';
 export function createNumberPad(onHit) {
   let multiplier = 1;
   const switches = [
-    { value: 2, label: 'Tupla' },
-    { value: 3, label: 'Tripla' },
+    { value: 2, label: '2x' },
+    { value: 3, label: '3x' },
   ].map(({ value, label }) => {
     const toggle = () => setMultiplier(multiplier === value ? 1 : value);
     const button = h(
@@ -64,7 +64,7 @@ export function createNumberPad(onHit) {
       { class: 'pad-row' },
       specialButton('Minibull 25', { sector: BULL, multiplier: 1 }),
       specialButton('Bull 50', { sector: BULL, multiplier: 2 }),
-      specialButton('Ohi', MISS),
+      specialButton('Miss', MISS),
     ),
   );
   return pad;
@@ -74,7 +74,7 @@ export function createNumberPad(onHit) {
 export function createBoardInput(onHit) {
   const board = createBoardPicture();
   board.setAttribute('role', 'img');
-  board.setAttribute('aria-label', 'Darttaulu, napauta osumakohtaa');
+  board.setAttribute('aria-label', 'Dartboard, tap where the dart hit');
   board.addEventListener('click', (event) => {
     const toBoard = board.getScreenCTM().inverse();
     onHit(

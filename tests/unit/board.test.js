@@ -14,7 +14,7 @@ const cases = [
   [103, 342, 'T5'],
   [130, 8.9, '20'],
   [130, 9.1, '1'],
-  [171, 0, 'Ohi'],
+  [171, 0, 'Miss'],
 ];
 
 for (const [radius, degrees, expected] of cases) {
