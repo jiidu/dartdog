@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { SECTORS, hitLabel, parseHitLabel } from '../../js/board.js';
 import { defaultOptions, getGame } from '../../js/games/index.js';
+import { replay } from '../../js/match.js';
 import { toCsv, toJson } from '../../js/stats/export.js';
 import { loadHistory, recordMatch } from '../../js/stats/history.js';
 import { playerNames, playerStats, targetRate } from '../../js/stats/player-stats.js';
@@ -145,4 +146,42 @@ test('export has every dart, and names are safe in a spreadsheet', () => {
   const [, first, second] = toCsv([game]).split('\r\n');
   assert.equal(first, "2027-01-01T12:00:00.000Z,X01,'=1+1,3,65.00,Unfinished");
   assert.equal(second, '2027-01-01T12:00:00.000Z,X01,"B, ""C""",0,0.00,Unfinished');
+});
+
+test('target practice has statistics of its own for each target', () => {
+  const practise = (darts, options, day) =>
+    match(darts, { gameId: 'practice', players: ['A'], options, day });
+  const history = [
+    practise('T20 20 T20', {}, 1),
+    practise('T20 1 5 Miss D20 T20', {}, 2),
+    practise('D16 16 T16', { area: 'any', number: 16 }, 3),
+    practise('25 Bull 1', { area: 'treble', number: 25 }, 4),
+  ];
+  const [treble20, whole16, bull] = playerStats(history, 'A');
+  assert.equal(treble20.title, 'Target practice: T20');
+  assert.deepEqual(
+    treble20.matches.map(({ darts, progress }) => [progress, darts]),
+    [
+      [2, 3],
+      [2, 6],
+    ],
+  );
+  assert.equal(whole16.title, 'Target practice: 16');
+  assert.equal(whole16.average, 3);
+  assert.equal(bull.title, 'Target practice: Bull');
+  assert.equal(bull.average, 1);
+  assert.match(toCsv(history), /Target practice: T20/);
+});
+
+test('target practice ends at its goal, or never', () => {
+  const winnerAfter = (goal) =>
+    replay(
+      match(repeat('T20', 12), {
+        gameId: 'practice',
+        players: ['A'],
+        options: { goal },
+      }),
+    ).winner;
+  assert.equal(winnerAfter(10), 0);
+  assert.equal(winnerAfter(0), null);
 });

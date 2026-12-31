@@ -1,5 +1,5 @@
 /** Files that take the statistics out of the browser. */
-import { getGame } from '../games/index.js';
+import { gameTitle, getGame } from '../games/index.js';
 import { averagePerVisit, replay } from '../match.js';
 import { pack } from './history.js';
 
@@ -22,7 +22,7 @@ export function toCsv(history) {
     const { players, winner } = replay(match);
     return players.map((player, index) => [
       match.startedAt,
-      getGame(match.config.gameId).name,
+      gameTitle(getGame(match.config.gameId), match.config.options),
       player.name,
       player.dartsThrown,
       averagePerVisit(player).toFixed(2),

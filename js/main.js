@@ -1,5 +1,6 @@
 import { createMatch, isValidConfig, isValidMatch, replay } from './match.js';
 import { loadHistory, recordMatch } from './stats/history.js';
+import { createRecordKeeper } from './stats/records.js';
 import { load, save } from './storage.js';
 import { createPlayView } from './views/play.js';
 import { createSetupView, defaultConfig } from './views/setup.js';
@@ -42,6 +43,9 @@ function showMatch(initialMatch) {
   let match = initialMatch;
   const view = createPlayView({
     initialMatch,
+    records: createRecordKeeper(
+      loadHistory().filter(({ startedAt }) => startedAt !== initialMatch.startedAt),
+    ),
     onChange: (changedMatch) => {
       match = changedMatch;
       save('match', match);

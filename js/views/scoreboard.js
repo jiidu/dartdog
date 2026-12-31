@@ -15,6 +15,7 @@ export function renderScoreboard(state) {
 
 function playerCard(state, player, index) {
   const isCurrent = state.winner === null && index === state.current;
+  const { isPractice } = state.game;
   const average = averagePerVisit(player).toFixed(1);
   return h(
     'article',
@@ -28,7 +29,11 @@ function playerCard(state, player, index) {
     h(
       'p',
       { class: 'details' },
-      h('span', {}, roundsText(state.config, player)),
+      h(
+        'span',
+        {},
+        isPractice ? `Target ${player.game.target}` : roundsText(state.config, player),
+      ),
       h('span', {}, `${state.game.statLabel} ${average}`),
     ),
   );
