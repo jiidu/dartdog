@@ -27,7 +27,8 @@
     "start": "http-server . -a localhost -p 8080 -c-1",
     "test": "node --test \"tests/unit/*.test.js\"",
     "test:e2e": "playwright test",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "simulate": "node tests/simulation/run.js"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",

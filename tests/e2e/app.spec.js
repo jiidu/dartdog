@@ -152,6 +152,8 @@ function toPicture({ x, y }, height = 0) {
 function installFakeCamera(isColored) {
   window.sceneDarts = [];
   window.sceneHasHand = false;
+  window.cameraShift = 0;
+  window.cameraTurn = 0;
   const canvas = document.createElement('canvas');
   canvas.width = 1280;
   canvas.height = 720;
@@ -190,8 +192,11 @@ function installFakeCamera(isColored) {
     context.stroke();
   };
   const draw = () => {
+    context.resetTransform();
     context.fillStyle = '#555';
     context.fillRect(0, 0, 1280, 720);
+    context.translate(window.cameraShift, 0);
+    context.rotate(window.cameraTurn);
     const [even, odd] = isColored ? ['#af282d', '#196941'] : ['#1c1c1c', '#e9d9b0'];
     fillCircle(225, '#1c1c1c');
     fillSectors(170, even, odd);
@@ -279,7 +284,7 @@ test('camera: calibrate by hand, score three darts, take out, miss', async ({ pa
   await setDarts([single3]);
   await expect(score(page, 'Liisa')).toHaveText('498');
   await setScene(page, [], true);
-  await expect(status).toContainText('front of the board');
+  await expect(status).toContainText('The board is not seen');
   await setDarts([]);
   await expect(page.getByText('Matti to throw')).toBeVisible();
   await expect(page.getByText('A dart was not seen')).toBeVisible();
@@ -343,6 +348,56 @@ test('camera: finds a coloured board by itself and calls the darts', async ({ pa
   await press(page, 'Sound off');
   // Only the dart seen by the camera is called, not the one entered by hand.
   expect(await page.evaluate(() => window.spoken)).toEqual(['Treble 20']);
+});
+
+test('camera: a bumped camera finds the board again and the game goes on', async ({
+  page,
+}) => {
+  await useFakeCamera(page, true);
+  await startGame(page, 'Matti', 'Liisa');
+  await press(page, 'Start camera');
+  const status = page.locator('.camera-status');
+  await expect(status).toContainText('Board found');
+  await press(page, 'Alignment done');
+  await expect(status).toContainText('Ready');
+  await setScene(page, [polarToPoint(103, 0)]);
+  await expect(score(page, 'Matti')).toHaveText('441');
+  await page.evaluate(() => Object.assign(window, { cameraShift: 45, cameraTurn: 0.03 }));
+  await expect(status).toContainText('The camera moved');
+  await expect(score(page, 'Matti')).toHaveText('441');
+  await setScene(page, [polarToPoint(103, 0), polarToPoint(130, 180)]);
+  await expect(score(page, 'Matti')).toHaveText('438');
+});
+
+test('entries by hand tick and vibrate until that is turned off', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.ticks = 0;
+    window.vibrations = 0;
+    const { start } = OscillatorNode.prototype;
+    OscillatorNode.prototype.start = function countedStart(...times) {
+      window.ticks += 1;
+      return start.apply(this, times);
+    };
+    Object.defineProperty(navigator, 'vibrate', {
+      value: () => {
+        window.vibrations += 1;
+        return true;
+      },
+    });
+  });
+  const counts = () => page.evaluate(() => [window.ticks, window.vibrations]);
+  await startGame(page, 'Matti', 'Liisa');
+  await press(page, '20');
+  expect(await counts()).toEqual([1, 1]);
+  await page.getByText('Settings').click();
+  await page.getByLabel('Tap sound').uncheck();
+  await page.getByLabel('Vibration').uncheck();
+  const [ticks, vibrations] = await counts();
+  await press(page, '5');
+  expect(await counts()).toEqual([ticks, vibrations]);
+  await page.reload();
+  await page.getByText('Settings').click();
+  await expect(page.getByLabel('Tap sound')).not.toBeChecked();
 });
 
 test('statistics: a finished match is saved, shown and exported', async ({ page }) => {

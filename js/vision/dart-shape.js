@@ -27,10 +27,6 @@ const WEAK_CHANGE = 0.5;
 const BLUR_PIXELS = 2.5;
 
 /**
- * `groups` are the separate changed areas, largest first. `evidence` has the difference that they
- * come from and its threshold.
- */
-/**
  * How many pixels the tip may be off along the dart and across it. In pixels and not millimetres,
  * because from the side one pixel is much more of the board than from the front.
  */
@@ -40,7 +36,12 @@ const HIDDEN_ERROR_MM = { along: 22, across: 2 };
 /** A whole dart is seen about as long as expected; otherwise a part is hidden or extra. */
 const PLAUSIBLE_LENGTH = { min: 0.72, max: 1.5 };
 
-/** Returns { tip, alternatives }: the best guess and the other places it may be. */
+/**
+ * `groups` are the separate changed areas, largest first. `evidence` has the difference that they
+ * come from and its threshold.
+ *
+ * Returns { tip, alternatives }: the best guess and the other places where the tip may be.
+ */
 export function findTip(groups, evidence, view) {
   const pixels = nearbyPieces(groups, view);
   const middle = mean(pixels);
@@ -58,15 +59,18 @@ export function findTip(groups, evidence, view) {
     const direction = { x: vector.x / length, y: vector.y / length };
     return uncertainTip(tip, direction, hiddenError(pixelsPerMm(view, base)));
   }
-  const tip = followToTip(axis, evidence, view);
-  const seenLength = Math.hypot(axis.end.x - tip.x, axis.end.y - tip.y);
-  const share = seenLength / lengthInPicture(view, tip);
+  const seenTip = followToTip(axis, evidence, view);
+  const refined = refineAxis(axis, seenTip, evidence, view);
+  const tip = pointOn(refined, along(refined, seenTip));
+  const share =
+    Math.hypot(axis.end.x - tip.x, axis.end.y - tip.y) / lengthInPicture(view, tip);
   if (share < PLAUSIBLE_LENGTH.min && hasFlight(pixels, axis)) {
-    return uncertainTip(tipFromEnd(axis, view), axis.direction, hiddenError(axis.scale));
+    const hiddenTip = tipFromEnd({ ...refined, end: axis.end }, view);
+    return uncertainTip(hiddenTip, refined.direction, hiddenError(axis.scale));
   }
   const isPlausible = share > PLAUSIBLE_LENGTH.min && share < PLAUSIBLE_LENGTH.max;
   const error = isPlausible ? CLEAR_ERROR : ODD_LENGTH_ERROR;
-  return uncertainTip(tip, axis.direction, error);
+  return uncertainTip(tip, refined.direction, error);
 }
 
 function hiddenError(scale) {
@@ -106,6 +110,82 @@ function tipFromEnd({ end, direction }, view) {
     tip = { x: end.x - direction.x * length, y: end.y - direction.y * length };
   }
   return tip;
+}
+
+/**
+ * Fits the axis again to the middle of the dart at each place between the tip and the flight. A
+ * line through all the pixels would follow the wide parts, and miss the thin point by a pixel.
+ */
+function refineAxis(axis, tip, { difference, threshold }, view) {
+  const FLIGHT_SHARE = 0.4;
+  const MIN_PLACES = 12;
+  /** A strong contrast on one side must not pull the middle. */
+  const MAX_WEIGHT = 50;
+  const ROUNDS = 3;
+  const MAX_DEVIATION = 2;
+  const reach = Math.ceil(HALF_BARREL_MM * axis.scale) + 2;
+  const start = along(axis, tip);
+  const end = start + (axis.last - start) * (1 - FLIGHT_SHARE);
+  let places = [];
+  for (let position = start; position < end; position += 1) {
+    let sum = 0;
+    let total = 0;
+    for (let side = -reach; side <= reach; side += 0.5) {
+      const change = changeAt(difference, view, pointOn(axis, position, side));
+      const weight = Math.min(MAX_WEIGHT, change - threshold * WEAK_CHANGE);
+      if (weight > 0) {
+        sum += weight * side;
+        total += weight;
+      }
+    }
+    if (total > 0) {
+      places.push({ x: position - start, y: sum / total });
+    }
+  }
+  let line = { slope: 0, height: 0 };
+  for (let round = 0; round < ROUNDS && places.length >= MIN_PLACES; round += 1) {
+    line = fitLine(places);
+    const { slope, height } = line;
+    places = places.filter(
+      ({ x, y }) => Math.abs(y - height - slope * x) < MAX_DEVIATION,
+    );
+  }
+  const angle = Math.atan2(axis.direction.y, axis.direction.x) + Math.atan(line.slope);
+  return {
+    ...axis,
+    origin: pointOn(axis, start, line.height),
+    direction: { x: Math.cos(angle), y: Math.sin(angle) },
+  };
+}
+
+function fitLine(points) {
+  const { x: meanX, y: meanY } = mean(points);
+  let xx = 0;
+  let xy = 0;
+  for (const { x, y } of points) {
+    xx += (x - meanX) ** 2;
+    xy += (x - meanX) * (y - meanY);
+  }
+  const slope = xx === 0 ? 0 : xy / xx;
+  return { slope, height: meanY - slope * meanX };
+}
+
+function pointOn({ origin, direction }, position, side = 0) {
+  return {
+    x: origin.x + direction.x * position - direction.y * side,
+    y: origin.y + direction.y * position + direction.x * side,
+  };
+}
+
+/** The nearest pixel; places outside the picture are moved to its edge. */
+function pixelAt({ width, height }, { x, y }) {
+  const column = Math.min(width - 1, Math.max(0, Math.round(x)));
+  const row = Math.min(height - 1, Math.max(0, Math.round(y)));
+  return row * width + column;
+}
+
+function changeAt(difference, view, point) {
+  return difference.at(pixelAt(view, point));
 }
 
 /** A dart may have lost its flight, and then its short look does not mean a hidden point. */
@@ -260,21 +340,12 @@ function leaningLine(origin, angle, expected) {
 
 /** The place nearest to the board along the axis where the dart still shows. */
 function followToTip(axis, { difference, threshold }, view) {
-  const { width, height } = view;
   const STEP = 0.5;
   const limit = threshold * WEAK_CHANGE;
-  const at = (position, side) => ({
-    x: axis.origin.x + axis.direction.x * position - axis.direction.y * side,
-    y: axis.origin.y + axis.direction.y * position + axis.direction.x * side,
-  });
   const isDartAt = (position) =>
-    [-2, -1, 0, 1, 2].some((side) => {
-      const { x, y } = at(position, side);
-      const column = Math.round(x);
-      const row = Math.round(y);
-      const isInside = column >= 0 && row >= 0 && column < width && row < height;
-      return isInside && difference.at(row * width + column) > limit;
-    });
+    [-2, -1, 0, 1, 2].some(
+      (side) => changeAt(difference, view, pointOn(axis, position, side)) > limit,
+    );
   const longest = lengthInPicture(view, tipFromEnd(axis, view)) * SEARCH_LENGTH;
   const shows = [];
   for (let distance = 0; distance <= longest; distance += STEP) {
@@ -288,7 +359,7 @@ function followToTip(axis, { difference, threshold }, view) {
       tipIndex = index;
     }
   }
-  return at(axis.last - tipIndex * STEP + BLUR_PIXELS, 0);
+  return pointOn(axis, axis.last - tipIndex * STEP + BLUR_PIXELS);
 }
 
 function along({ origin, direction }, { x, y }) {
