@@ -4,6 +4,17 @@ import { load, save } from './storage.js';
 const SPEECH_LANGUAGE = 'en-GB';
 const SILENCE = 0.0001;
 
+/**
+ * Every sound is a soft tap, like a finger on wood, so that it does not disturb: short filtered
+ * noise and never a note or a beep. A lower `pitch` sounds duller.
+ */
+const TAPS = {
+  hit: { pitch: 420, volume: 1.5, seconds: 0.05, gap: 0 },
+  miss: { pitch: 180, volume: 1.5, seconds: 0.07, gap: 0 },
+  notRecognised: { pitch: 260, volume: 1.2, seconds: 0.05, gap: 0.22 },
+  entry: { pitch: 700, volume: 0.5, seconds: 0.025, gap: 0 },
+};
+
 let context = null;
 let isMuted = load('muted') === true;
 
@@ -19,33 +30,23 @@ export function muteSounds(shouldMute) {
   }
 }
 
-/** The thud of a dart; a bright note on top for trebles, doubles and the bull. */
-export function playHit({ multiplier }) {
-  playThud();
-  if (multiplier > 1) {
-    playNote({
-      frequency: multiplier === 3 ? 1320 : 990,
-      delay: 0.05,
-      length: 0.35,
-      volume: 0.12,
-    });
-  }
+/** The same tap for singles, doubles and trebles; the voice tells which one it was. */
+export function playHit() {
+  playTaps(TAPS.hit);
 }
 
 export function playMiss() {
-  playNote({ frequency: 330, delay: 0, length: 0.16, volume: 0.15 });
-  playNote({ frequency: 247, delay: 0.14, length: 0.28, volume: 0.15 });
+  playTaps(TAPS.miss);
 }
 
 /** The camera did not see a dart, or cannot see the board. */
 export function playNotRecognised() {
-  playNote({ frequency: 620, delay: 0, length: 0.09, volume: 0.15 });
-  playNote({ frequency: 620, delay: 0.16, length: 0.09, volume: 0.15 });
+  playTaps(TAPS.notRecognised, 2);
 }
 
-/** A quiet tick for an entry by hand. It has its own setting, apart from the camera sounds. */
+/** For an entry by hand. It has its own setting, apart from the camera sounds. */
 export function playTap() {
-  playNote({ frequency: 1100, delay: 0, length: 0.04, volume: 0.08 }, audioContext());
+  playTaps(TAPS.entry, 1, audioContext());
 }
 
 /** Replaces what is being said: during fast throwing only the latest matters. */
@@ -76,43 +77,33 @@ function audioContext() {
   return context;
 }
 
-function playNote({ frequency, delay, length, volume }, audio = activeContext()) {
+function playTaps({ pitch, volume, seconds, gap }, count = 1, audio = activeContext()) {
   if (!audio) {
     return;
   }
-  const start = audio.currentTime + delay;
-  const oscillator = new OscillatorNode(audio, { type: 'triangle', frequency });
-  oscillator.connect(fadingGain(audio, start, length, volume));
-  oscillator.start(start);
-  oscillator.stop(start + length);
+  for (let index = 0; index < count; index += 1) {
+    const start = audio.currentTime + index * gap;
+    const noise = new AudioBufferSourceNode(audio, {
+      buffer: noiseBuffer(audio, seconds),
+    });
+    const wood = new BiquadFilterNode(audio, {
+      type: 'bandpass',
+      frequency: pitch,
+      Q: 1,
+    });
+    noise.connect(wood).connect(fadingGain(audio, start, seconds, volume));
+    noise.start(start);
+  }
 }
 
-/** A falling low tone for the board and a short burst of noise for the point going in. */
-function playThud() {
-  const audio = activeContext();
-  if (!audio) {
-    return;
-  }
-  const BODY_SECONDS = 0.14;
-  const POINT_SECONDS = 0.04;
-  const start = audio.currentTime;
-
-  const body = new OscillatorNode(audio, { type: 'sine', frequency: 170 });
-  body.frequency.exponentialRampToValueAtTime(55, start + BODY_SECONDS);
-  body.connect(fadingGain(audio, start, BODY_SECONDS, 0.8));
-  body.start(start);
-  body.stop(start + BODY_SECONDS);
-
-  const length = Math.ceil(audio.sampleRate * POINT_SECONDS);
+function noiseBuffer(audio, seconds) {
+  const length = Math.ceil(audio.sampleRate * seconds);
   const buffer = new AudioBuffer({ length, sampleRate: audio.sampleRate });
   const samples = buffer.getChannelData(0);
-  samples.forEach((_, i) => {
-    samples[i] = Math.random() * 2 - 1;
+  samples.forEach((_, index) => {
+    samples[index] = Math.random() * 2 - 1;
   });
-  const point = new AudioBufferSourceNode(audio, { buffer });
-  const filter = new BiquadFilterNode(audio, { type: 'lowpass', frequency: 2200 });
-  point.connect(filter).connect(fadingGain(audio, start, POINT_SECONDS, 0.35));
-  point.start(start);
+  return buffer;
 }
 
 function fadingGain(audio, start, length, volume) {
