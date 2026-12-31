@@ -400,6 +400,26 @@ test('entries by hand tick and vibrate until that is turned off', async ({ page 
   await expect(page.getByLabel('Tap sound')).not.toBeChecked();
 });
 
+test('a 180 is celebrated without stopping the game', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await startGame(page, 'Matti', 'Liisa');
+  for (let dart = 0; dart < 3; dart += 1) {
+    await press(page, '3x');
+    await press(page, '20');
+  }
+  const celebration = page.locator('.celebration');
+  await expect(celebration).toContainText('180!');
+  await page.screenshot({ path: 'test-results/maximum.png' });
+  await press(page, '20');
+  await expect(celebration).toBeEmpty();
+  await press(page, '5');
+  await press(page, '1');
+  await expect(celebration).toContainText('Bed and Breakfast');
+  await page.screenshot({ path: 'test-results/breakfast.png' });
+  await press(page, 'Undo');
+  await expect(celebration).toBeEmpty();
+});
+
 test('statistics: a finished match is saved, shown and exported', async ({ page }) => {
   await page.goto('/');
   await page.getByLabel('Player name').fill('Matti');
