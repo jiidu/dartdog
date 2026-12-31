@@ -20,6 +20,7 @@ const FILES = [
   'js/games/clock.js',
   'js/games/cricket.js',
   'js/games/index.js',
+  'js/games/practice.js',
   'js/games/x01.js',
   'js/main.js',
   'js/match.js',

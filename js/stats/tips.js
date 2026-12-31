@@ -31,6 +31,7 @@ const RULES = {
   x01: [finishing, weakDouble, drift, trebles, busts],
   cricket: [],
   clock: [weakNumber],
+  practice: [],
 };
 
 function finishing({ targets }) {
@@ -50,7 +51,7 @@ function weakDouble({ targets }) {
   return (
     weakest && {
       title: `Practise ${weakest.name}`,
-      text: `You hit it with ${weakest.hits} of ${weakest.tries} darts, less often than your other doubles. Throw ten rounds of three darts at it.`,
+      text: `You hit it with ${weakest.hits} of ${weakest.tries} darts, less often than your other doubles. Choose it in Target practice and throw ten turns.`,
     }
   );
 }
@@ -86,7 +87,7 @@ function trebles({ x01: { scoring } }) {
   }
   return {
     title: 'Practise the treble 20',
-    text: `${percent(rate)} of your scoring darts hit a treble. Throw ten rounds at treble 20 and count the hits.`,
+    text: `${percent(rate)} of your scoring darts hit a treble. Choose T20 in Target practice and follow your hits.`,
   };
 }
 

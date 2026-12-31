@@ -103,7 +103,12 @@ export function createSetupView({ initialConfig, knownNames, onStart, onShowStat
 
   function selectGame(gameId) {
     config.gameId = gameId;
-    config.options = defaultOptions(getGame(gameId));
+    const game = getGame(gameId);
+    config.options = defaultOptions(game);
+    if (game.isPractice) {
+      config.legsToWin = 1;
+      config.setsToWin = 1;
+    }
     renderRules();
   }
 
@@ -117,7 +122,7 @@ export function createSetupView({ initialConfig, knownNames, onStart, onShowStat
         label: name,
       })),
     };
-    ruleSection.replaceChildren(
+    setChildren(ruleSection, [
       choiceField(gameField, config.gameId, selectGame, 'games'),
       h('p', { class: 'note' }, game.description),
       ...game.fields.map((field) =>
@@ -125,16 +130,17 @@ export function createSetupView({ initialConfig, knownNames, onStart, onShowStat
           config.options[field.key] = value;
         }),
       ),
-      h(
-        'div',
-        { class: 'match-fields' },
-        MATCH_FIELDS.map((field) =>
-          choiceField(field, config[field.key], (value) => {
-            config[field.key] = value;
-          }),
+      !game.isPractice &&
+        h(
+          'div',
+          { class: 'match-fields' },
+          MATCH_FIELDS.map((field) =>
+            choiceField(field, config[field.key], (value) => {
+              config[field.key] = value;
+            }),
+          ),
         ),
-      ),
-    );
+    ]);
   }
 
   renderPlayers();

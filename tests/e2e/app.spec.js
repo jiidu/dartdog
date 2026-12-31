@@ -400,6 +400,30 @@ test('entries by hand tick and vibrate until that is turned off', async ({ page 
   await expect(page.getByLabel('Tap sound')).not.toBeChecked();
 });
 
+test('target practice: hits are counted and saved for the target', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  page.on('dialog', (dialog) => dialog.accept());
+  await page.goto('/');
+  await page.getByLabel('Player name').fill('Anna');
+  await press(page, 'Add');
+  await page.getByLabel('Target practice').check();
+  await expect(page.getByText('Legs to win')).toBeHidden();
+  await page.screenshot({ path: 'test-results/practice-setup.png', fullPage: true });
+  await press(page, 'Start game');
+  await press(page, '3x');
+  await press(page, '20');
+  await press(page, '20');
+  await press(page, '5');
+  await expect(page.locator('.figure')).toHaveText('1/3');
+  await expect(page.locator('.hint')).toHaveText('Aim for: T20');
+  await page.screenshot({ path: 'test-results/practice.png' });
+  await press(page, 'End game');
+  await press(page, 'Statistics');
+  await expect(page.getByText('Target practice: T20')).toBeVisible();
+  await expect(page.getByText('1 of 3')).toBeVisible();
+  await page.screenshot({ path: 'test-results/practice-stats.png', fullPage: true });
+});
+
 test('a 180 is celebrated without stopping the game', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   await startGame(page, 'Matti', 'Liisa');

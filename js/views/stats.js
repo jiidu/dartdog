@@ -11,6 +11,7 @@ const UNITS = {
   x01: 'Points per turn',
   cricket: 'Marks per turn',
   clock: 'Numbers per turn',
+  practice: 'Hits per turn',
 };
 const TARGET_TITLES = { x01: 'Doubles', clock: 'Numbers' };
 const MAX_LISTED_MATCHES = 50;
@@ -86,11 +87,11 @@ function renderTips(tips) {
 }
 
 function renderGame(stats) {
-  const { game, matches, targets } = stats;
+  const { game, title, matches, targets } = stats;
   return h(
     'section',
     { class: 'panel' },
-    h('h3', {}, game.name),
+    h('h3', {}, title),
     h(
       'dl',
       { class: 'tiles' },
@@ -116,6 +117,15 @@ function figures(stats) {
   ];
   if (game.id === 'clock') {
     return [...common, ['Darts on target', rate === null ? '–' : percent(rate)]];
+  }
+  if (game.isPractice) {
+    const darts = matches.reduce((sum, match) => sum + match.darts, 0);
+    const hits = matches.reduce((sum, match) => sum + match.progress, 0);
+    return [
+      ...common,
+      ['Hit rate', percent(hits / darts)],
+      ['Hits', `${hits} of ${darts}`],
+    ];
   }
   if (game.id !== 'x01') {
     return common;
