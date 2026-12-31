@@ -369,6 +369,37 @@ test('camera: a bumped camera finds the board again and the game goes on', async
   await expect(score(page, 'Matti')).toHaveText('438');
 });
 
+test('entries by hand tick and vibrate until that is turned off', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.ticks = 0;
+    window.vibrations = 0;
+    const { start } = OscillatorNode.prototype;
+    OscillatorNode.prototype.start = function countedStart(...times) {
+      window.ticks += 1;
+      return start.apply(this, times);
+    };
+    Object.defineProperty(navigator, 'vibrate', {
+      value: () => {
+        window.vibrations += 1;
+        return true;
+      },
+    });
+  });
+  const counts = () => page.evaluate(() => [window.ticks, window.vibrations]);
+  await startGame(page, 'Matti', 'Liisa');
+  await press(page, '20');
+  expect(await counts()).toEqual([1, 1]);
+  await page.getByText('Settings').click();
+  await page.getByLabel('Tap sound').uncheck();
+  await page.getByLabel('Vibration').uncheck();
+  const [ticks, vibrations] = await counts();
+  await press(page, '5');
+  expect(await counts()).toEqual([ticks, vibrations]);
+  await page.reload();
+  await page.getByText('Settings').click();
+  await expect(page.getByLabel('Tap sound')).not.toBeChecked();
+});
+
 test('statistics: a finished match is saved, shown and exported', async ({ page }) => {
   await page.goto('/');
   await page.getByLabel('Player name').fill('Matti');

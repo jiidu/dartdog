@@ -576,6 +576,20 @@ details > summary {
   cursor: pointer;
 }
 
+.settings label {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  cursor: pointer;
+}
+
+.settings input {
+  width: 1.25rem;
+  height: 1.25rem;
+  accent-color: var(--orange);
+}
+
 /* On a phone the score, the visit and all buttons fit the screen without scrolling. */
 @media (max-width: 40rem) {
   .play {

@@ -43,6 +43,11 @@ export function playNotRecognised() {
   playNote({ frequency: 620, delay: 0.16, length: 0.09, volume: 0.15 });
 }
 
+/** A quiet tick for an entry by hand. It has its own setting, apart from the camera sounds. */
+export function playTap() {
+  playNote({ frequency: 1100, delay: 0, length: 0.04, volume: 0.08 }, audioContext());
+}
+
 /** Replaces what is being said: during fast throwing only the latest matters. */
 export function say(text) {
   if (isMuted || !window.speechSynthesis) {
@@ -54,9 +59,14 @@ export function say(text) {
   window.speechSynthesis.speak(utterance);
 }
 
-/** Null when muted. Browsers allow sound only after a touch, so the context is made late. */
+/** Null when muted. */
 function activeContext() {
-  if (isMuted || !window.AudioContext) {
+  return isMuted ? null : audioContext();
+}
+
+/** Browsers allow sound only after a touch, so the context is made late. */
+function audioContext() {
+  if (!window.AudioContext) {
     return null;
   }
   context ??= new AudioContext();
@@ -66,8 +76,7 @@ function activeContext() {
   return context;
 }
 
-function playNote({ frequency, delay, length, volume }) {
-  const audio = activeContext();
+function playNote({ frequency, delay, length, volume }, audio = activeContext()) {
   if (!audio) {
     return;
   }

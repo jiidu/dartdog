@@ -6,6 +6,7 @@ import {
   uncertainDart,
   unseenDarts,
 } from '../camera-questions.js';
+import { confirmEntry } from '../entry-feedback.js';
 import {
   DARTS_PER_VISIT,
   addDart,
@@ -19,6 +20,7 @@ import { playHit, playMiss, playNotRecognised, say } from '../sound.js';
 import { keepScreenOn } from '../wake-lock.js';
 import { createCameraPanel } from './camera-panel.js';
 import { h, setChildren } from './dom.js';
+import { createFeedbackSettings } from './feedback-settings.js';
 import { createHeader } from './header.js';
 import { createBoardInput, createNumberPad } from './score-input.js';
 import { renderScoreboard } from './scoreboard.js';
@@ -76,7 +78,7 @@ export function createPlayView({ initialMatch, onChange, onRematch, onExit }) {
 
   /**
    * Only darts seen by the camera make a sound: the players look at the board and not at the
-   * screen. When scoring by hand the sounds would only disturb the one who throws.
+   * screen. An entry by hand gives only a small tick or vibration.
    */
   function announceDart(hit, question) {
     if (hit.sector === 0) {
@@ -92,10 +94,8 @@ export function createPlayView({ initialMatch, onChange, onRematch, onExit }) {
     say(isVisitOver ? `${call}. ${visitCall(state)}` : call);
   }
 
-  const undoButton = actionButton('Undo', () => update(undoDart(match)));
-  const endVisitButton = actionButton('End turn', () =>
-    update(endVisitWithMisses(match)),
-  );
+  const undoButton = actionButton('Undo', () => enter(undoDart(match)));
+  const endVisitButton = actionButton('End turn', () => enter(endVisitWithMisses(match)));
   const exitButton = actionButton('End game', () => {
     const isUnfinished = match.darts.length > 0 && replay(match).winner === null;
     if (!isUnfinished || window.confirm('End the unfinished game?')) {
@@ -106,7 +106,7 @@ export function createPlayView({ initialMatch, onChange, onRematch, onExit }) {
   function answer(question, hit) {
     questions = questions.filter((other) => other !== question);
     const visit = correctableVisit(replay(match));
-    update(correctDart(match, question.position - visit.firstDart, hit));
+    enter(correctDart(match, question.position - visit.firstDart, hit));
   }
 
   function enterHit(hit) {
@@ -116,11 +116,17 @@ export function createPlayView({ initialMatch, onChange, onRematch, onExit }) {
         ({ position }) => position !== firstDart + correctedDart,
       );
     }
-    update(
+    enter(
       correctedDart === null
         ? addDart(match, hit)
         : correctDart(match, correctedDart, hit),
     );
+  }
+
+  /** A change made by hand. */
+  function enter(nextMatch) {
+    update(nextMatch);
+    confirmEntry();
   }
 
   function update(nextMatch) {
@@ -174,6 +180,7 @@ export function createPlayView({ initialMatch, onChange, onRematch, onExit }) {
           createBoardInput(enterHit),
         ),
         camera.element,
+        createFeedbackSettings(),
       ),
     ),
     destroy() {

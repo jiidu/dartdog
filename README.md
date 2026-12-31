@@ -30,6 +30,7 @@ Tap in your darts, or let a camera watch the board.
   with export to a spreadsheet
 - **Asks when unsure:** if a dart is next to a wire, the camera offers the likely scores to choose from
 - **A caller for the camera:** every dart it sees is read aloud, and so is the score
+- **Felt and heard:** a small tick and vibration confirm every tap; both can be turned off in _Settings_
 - **Easy corrections:** undo, or tap a dart to change it
 - **Works everywhere:** installs from the browser and works offline
 - **Private:** no account and no tracking; players, games and camera pictures stay on your device
