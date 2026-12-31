@@ -5,11 +5,16 @@ import {
   setFeedback,
 } from '../entry-feedback.js';
 import { h } from './dom.js';
+import { createPictureSettings } from './picture-settings.js';
 
 export function createFeedbackSettings() {
-  return h(
+  const pictures = createPictureSettings();
+  const details = h(
     'details',
-    { class: 'settings' },
+    {
+      class: 'settings',
+      ontoggle: () => details.open && pictures.refresh(),
+    },
     h('summary', {}, 'Settings'),
     FEEDBACK_SETTINGS.map(({ key, label }) => {
       const checkbox = h('input', {
@@ -22,5 +27,7 @@ export function createFeedbackSettings() {
       });
       return h('label', {}, checkbox, label);
     }),
+    pictures.element,
   );
+  return details;
 }

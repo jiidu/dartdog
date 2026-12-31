@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { polarToPoint } from '../../js/board.js';
 import { AUTHOR, SOURCE_URL, VERSION } from '../../js/version.js';
@@ -348,6 +349,72 @@ test('camera: finds a coloured board by itself and calls the darts', async ({ pa
   await press(page, 'Sound off');
   // Only the dart seen by the camera is called, not the one entered by hand.
   expect(await page.evaluate(() => window.spoken)).toEqual(['Treble 20']);
+});
+
+test('camera: saves pictures of unclear and wrong darts only when allowed', async ({
+  page,
+}) => {
+  await useFakeCamera(page, true);
+  await startGame(page, 'Matti', 'Liisa');
+  await press(page, 'Start camera');
+  const status = page.locator('.camera-status');
+  await expect(status).toContainText('Board found');
+  await press(page, 'Alignment done');
+  await expect(status).toContainText('Ready');
+
+  const between20And1 = polarToPoint(130, 8.6);
+  const single3 = polarToPoint(130, 180);
+  const single11 = polarToPoint(130, 270);
+  const question = page.locator('.question');
+  await setScene(page, [between20And1]);
+  await question.getByRole('button', { name: '20', exact: true }).click();
+  await expect(score(page, 'Matti')).toHaveText('481');
+  const settings = page.getByText('Settings');
+  await settings.click();
+  await expect(page.getByText('Darts saved: 0')).toBeVisible();
+  await expect(page.getByLabel('Help improve DartDog')).not.toBeChecked();
+  await page.getByLabel('Help improve DartDog').check();
+
+  // A clear dart is not saved, but the one that is corrected is.
+  await setScene(page, [between20And1, single3]);
+  await expect(score(page, 'Matti')).toHaveText('478');
+  await setScene(page, [between20And1, single3, single11]);
+  await expect(score(page, 'Matti')).toHaveText('467');
+  await press(page, 'Correct 11');
+  await press(page, '14');
+  await expect(score(page, 'Matti')).toHaveText('464');
+  await expect(status).toContainText('Pull');
+  await setScene(page, []);
+  await expect(status).toContainText('Ready');
+  await setScene(page, [between20And1]);
+  await question.getByRole('button', { name: '1', exact: true }).click();
+  await expect(score(page, 'Liisa')).toHaveText('500');
+
+  await settings.click();
+  await settings.click();
+  await expect(page.getByText('Darts saved: 2')).toBeVisible();
+  // The test must not contact GitHub.
+  await page
+    .context()
+    .route('https://github.com/**', (route) => route.fulfill({ body: '' }));
+  const downloading = page.waitForEvent('download');
+  const opening = page.context().waitForEvent('page');
+  await press(page, 'Send on GitHub');
+  const file = await (await downloading).path();
+  const { samples } = JSON.parse(readFileSync(file, 'utf8'));
+  expect(samples.map(({ result, checkedBy }) => [result, checkedBy])).toEqual([
+    ['14', 'correction'],
+    ['1', 'question'],
+  ]);
+  expect(samples[0].guess).toBe('11');
+  expect(samples[0].after).toMatch(/^data:image\/jpeg;base64,/);
+  expect(samples[0].after).not.toBe(samples[0].before);
+  expect(samples[0].crop.width).toBeLessThan(samples[0].frame.width / 2);
+  await opening;
+
+  page.on('dialog', (dialog) => dialog.accept());
+  await press(page, 'Delete pictures');
+  await expect(page.getByText('Darts saved: 0')).toBeVisible();
 });
 
 test('camera: a bumped camera finds the board again and the game goes on', async ({

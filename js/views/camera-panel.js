@@ -51,8 +51,8 @@ const ERROR_TEXT = {
 };
 
 /**
- * Camera scoring: start, calibration and watching. Reports via onDart(hit, options), where several
- * options mean that the camera is not sure, onFallen(index) when a seen dart drops from the board,
+ * Camera scoring: start, calibration and watching. Reports via onDart(hit, options, sighting), where
+ * several options mean that the camera is not sure and `sighting` has the frames before and after, onFallen(index) when a seen dart drops from the board,
  * onTakeout(), and onBlocked() when something stays in front of the board.
  */
 export function createCameraPanel({ onDart, onFallen, onTakeout, onBlocked }) {
@@ -69,6 +69,8 @@ export function createCameraPanel({ onDart, onFallen, onTakeout, onBlocked }) {
   let timer = null;
   let searchTimer = null;
   let movedNoticeEnd = 0;
+  /** The latest frame where nothing moved. */
+  let stillFrame = null;
 
   const status = h('p', { class: 'camera-status', role: 'status' });
   const deviceSelect = h('select', {
@@ -206,6 +208,7 @@ export function createCameraPanel({ onDart, onFallen, onTakeout, onBlocked }) {
 
   function resetTracker() {
     tips = [];
+    stillFrame = null;
     tracker.reset();
     showStatus(STATUS_TEXT[tracker.status]);
     redraw();
@@ -213,13 +216,21 @@ export function createCameraPanel({ onDart, onFallen, onTakeout, onBlocked }) {
 
   function processFrame() {
     const previousStatus = tracker.status;
-    const event = tracker.process(camera.grabFrame().data);
+    const frame = camera.grabFrame();
+    const event = tracker.process(frame.data);
     if (tracker.status === 'blocked' && previousStatus !== 'blocked') {
       onBlocked();
     }
     if (event?.type === 'dart') {
       tips.push(event.tip);
-      onDart(event.hit, event.options);
+      onDart(event.hit, event.options, {
+        before: stillFrame,
+        after: frame,
+        tip: event.tip,
+        pieces: event.pieces,
+        boardToFrame: tracker.boardToFrame,
+        region: tracker.dartRegion,
+      });
     } else if (event?.type === 'fallen') {
       tips.splice(event.index, 1);
       onFallen(event.index);
@@ -228,6 +239,9 @@ export function createCameraPanel({ onDart, onFallen, onTakeout, onBlocked }) {
       onTakeout();
     } else if (event?.type === 'moved') {
       followCamera(event);
+    }
+    if (tracker.status === 'ready') {
+      stillFrame = frame;
     }
     if (event) {
       syncTracker();
