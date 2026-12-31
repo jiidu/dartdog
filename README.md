@@ -8,7 +8,7 @@
 A free, open source darts scoreboard for phones, tablets and computers.<br />
 Tap in your darts, or let a camera watch the board.
 
-**[Play now](https://jiidu.github.io/dartdog/)** · `v0.1.4-alpha` · By JP Hakoluoto
+**[Play now](https://jiidu.github.io/dartdog/)** · `v0.1.5-alpha` · By JP Hakoluoto
 
 [![Tests](https://github.com/jiidu/dartdog/actions/workflows/test.yml/badge.svg)](https://github.com/jiidu/dartdog/actions/workflows/test.yml)
 [![License: GPLv3](https://img.shields.io/badge/license-GPLv3-f58a1f.svg)](LICENSE)
@@ -189,15 +189,18 @@ directions, and some almost hang.
 
 #### Timeline
 
-![Darts right with the first guess in each version. Real photos: 28, 47, 73 and 75%. Drawn darts: 89, 89, 87 and 90%. The goal is 95%.](docs/accuracy.svg)
+![Darts right with the first guess in each version. Real photos: 28, 47, 73, 75, 75 and 77%. Drawn darts: 89, 89, 87, 90, 90 and 90%. The goal is 95%.](docs/accuracy.svg)
 
-| Version         | Real photos | Drawn darts | What changed                                                                                 |
-| --------------- | ----------- | ----------- | -------------------------------------------------------------------------------------------- |
-| **0.1.0-alpha** | 28%         | 89%         | First camera scoring: finds the board by itself, steadies the picture, and asks when unsure  |
-| **0.1.1-alpha** | 47%         | 89%         | Recognises the whole dart and its direction from the wide flight, even when it leans         |
-| **0.1.2-alpha** | 73%         | 87%         | Learned from real photos: the tail is higher than the point, and how long a dart can look    |
-| **0.1.3-alpha** | 75%         | 90%         | Compares the picture with a model of the whole dart, and asks when two fields are likely     |
-| **0.1.4-alpha** | 75%         | 90%         | Same recognition; pictures of difficult darts can be saved and sent, if the player allows it |
+| Version         | Real photos | Wrong without asking | Drawn darts | What changed                                                                                      |
+| --------------- | ----------- | -------------------- | ----------- | ------------------------------------------------------------------------------------------------- |
+| **0.1.0-alpha** | 28%         | 46%                  | 89%         | First camera scoring: finds the board by itself, steadies the picture, and asks when unsure       |
+| **0.1.1-alpha** | 47%         | 38%                  | 89%         | Recognises the whole dart and its direction from the wide flight, even when it leans              |
+| **0.1.2-alpha** | 73%         | 13%                  | 87%         | Learned from real photos: the tail is higher than the point, and how long a dart can look         |
+| **0.1.3-alpha** | 75%         | 12%                  | 90%         | Compares the picture with a model of the whole dart, and asks when two fields are likely          |
+| **0.1.4-alpha** | 75%         | 12%                  | 90%         | Same recognition; pictures of difficult darts can be saved and sent, if the player allows it      |
+| **0.1.5-alpha** | 77%         | 6%                   | 90%         | Reads the dart in two ways when two directions or lengths are possible, and asks if they disagree |
+
+_Wrong without asking_ is also from the real photos: there a smaller number is better.
 
 Every version was tried with the same 158 darts in real photos, from days that were not used for
 tuning, and the same 467 drawn darts. The numbers are a guide: the photos were taken nearly in front of
@@ -242,6 +245,11 @@ row.
 |                 | The same change with real photos; asks about 42% of them, 35% before                                                                                                   | 158 real, days kept apart | 73%    | 75%    |
 | _Left out_      | The crossing of the shadow and the dart as a second measurement of the point: no gain after the model of the whole dart, and worse with some real photos               | 137 real photos           | 77%    | 73–77% |
 | **0.1.4-alpha** | Pictures of difficult darts can be saved and sent, if the player allows it; the recognition is the same                                                                | –                         | –      | –      |
+| **0.1.5-alpha** | Reads the dart in two ways when two directions or lengths are possible; asks about 51% of the darts, 42% before                                                        | 158 real, days kept apart | 75%    | 77%    |
+|                 | Of the same darts, wrong without asking                                                                                                                                | 158 real, days kept apart | 12%    | 6%     |
+|                 | The same change with drawn pictures                                                                                                                                    | 467 drawn                 | 90%    | 90%    |
+|                 | The same change with photorealistic pictures                                                                                                                           | 197 photorealistic        | 93%    | 92%    |
+| _Left out_      | Learning during a game which way the darts lean: nearly the same every day, so it changed little                                                                       | 264 real photos           | 84%    | 84%    |
 
 The 207 real darts are from days that were kept apart while improving, except that ten darts that were not
 noticed at all were used to find out why. One of the 207 is still not noticed. Real photos are still clearly harder than simulated ones,
