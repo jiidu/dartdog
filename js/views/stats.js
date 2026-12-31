@@ -2,6 +2,7 @@ import { DARTS_PER_VISIT } from '../match.js';
 import { toCsv, toJson } from '../stats/export.js';
 import { playerNames, playerStats, targetRate } from '../stats/player-stats.js';
 import { percent, practiceTips } from '../stats/tips.js';
+import { download } from './download.js';
 import { h, setChildren } from './dom.js';
 import { createHeader } from './header.js';
 import { createTrendChart, formatDate } from './trend-chart.js';
@@ -205,7 +206,7 @@ function renderExport(history) {
       'button',
       {
         type: 'button',
-        onclick: () => download(`dartdog.${extension}`, type, convert(history)),
+        onclick: () => download(`dartdog.${extension}`, type, [convert(history)]),
       },
       label,
     );
@@ -221,11 +222,4 @@ function renderExport(history) {
       exportButton('All darts (JSON)', 'application/json', 'json', toJson),
     ),
   );
-}
-
-function download(fileName, type, text) {
-  const url = URL.createObjectURL(new Blob([text], { type }));
-  h('a', { href: url, download: fileName }).click();
-  // Safari reads the file only after the click has been handled.
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }

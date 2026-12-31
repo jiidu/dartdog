@@ -58,10 +58,11 @@ const GROUP_REACH = 2;
 
 /**
  * Follows the board frame by frame. `process` returns an event when something happened:
- * { type: 'dart', hit, options, tip }, { type: 'fallen', index } when a dart drops from the board by
+ * { type: 'dart', hit, options, tip, pieces }, { type: 'fallen', index } when a dart drops from the board by
  * itself, { type: 'takeout' } when the darts have been pulled out, or { type: 'moved', movement,
  * mapping } when the camera has been bumped and the board was found at its new place. `options` has more than one hit when
- * the point is so close to a wire, or so badly seen, that `hit` is only the best guess.
+ * the point is so close to a wire, or so badly seen, that `hit` is only the best guess. `pieces` are
+ * the pixels where the dart shows.
  */
 export class DartTracker {
   constructor({ width, height, boardToFrame, frameToBoard }) {
@@ -299,7 +300,8 @@ export class DartTracker {
     }
     this.status = 'ready';
     const groups = this.dartGroups(difference, fromEmpty);
-    if (!this.isLargeEnough(groups)) {
+    const nearby = this.piecesOfDart(groups);
+    if (nearby.length < this.minDart) {
       if (!this.hasDarts) {
         // Follow slow changes in the light.
         this.acceptEmptyBoard(image);
@@ -311,7 +313,7 @@ export class DartTracker {
     const { tip, options } = this.scoreTip(findTip(pieces, evidence, this.view));
     this.reference = this.toReference(image);
     this.darts.push(this.lastingPixels(pieces.flat(), tip));
-    return { type: 'dart', tip, hit: options[0], options };
+    return { type: 'dart', tip, hit: options[0], options, pieces: nearby };
   }
 
   scoreTip({ tip, alternatives, places }) {
@@ -343,19 +345,19 @@ export class DartTracker {
 
   /**
    * A dart over fields of its own colour shows only in pieces, so the ones around the largest are
-   * counted with it. Noise is spread over the board and has no large piece.
+   * counted with it. Noise is spread over the board and has no large piece, so it gives nothing.
    */
-  isLargeEnough(groups) {
+  piecesOfDart(groups) {
     if (groups.length === 0 || groups[0].length < this.minDart * MAIN_PIECE_SHARE) {
-      return false;
+      return [];
     }
     const middle = middleOf(groups[0]);
-    const nearby = groups.filter((group) => {
+    const pieces = groups.filter((group) => {
       const { x, y } = middleOf(group);
       const isPiece = group.length >= MIN_PIECE_PIXELS;
       return isPiece && Math.hypot(x - middle.x, y - middle.y) < this.dartReach;
     });
-    return nearby.reduce((sum, group) => sum + group.length, 0) >= this.minDart;
+    return pieces.flat();
   }
 
   /** Changed areas, starting from the largest one that touches the board. */
