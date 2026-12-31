@@ -383,6 +383,7 @@ test('camera: saves pictures of unclear and wrong darts only when allowed', asyn
   await press(page, 'Correct 11');
   await press(page, '14');
   await expect(score(page, 'Matti')).toHaveText('464');
+  await expect(status).toContainText('Pull');
   await setScene(page, []);
   await expect(status).toContainText('Ready');
   await setScene(page, [between20And1]);
