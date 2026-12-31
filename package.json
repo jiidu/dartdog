@@ -19,7 +19,7 @@
     "type": "git",
     "url": "git+https://github.com/jiidu/dartdog.git"
   },
-  "license": "MIT",
+  "license": "GPL-3.0-only",
   "author": "JP Hakoluoto",
   "private": true,
   "type": "module",

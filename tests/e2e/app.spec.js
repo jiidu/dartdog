@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { polarToPoint } from '../../js/board.js';
-import { AUTHOR, VERSION } from '../../js/version.js';
+import { AUTHOR, SOURCE_URL, VERSION } from '../../js/version.js';
 import { CALIBRATION_MARKS } from '../../js/vision/calibration.js';
 
 const score = (page, name) =>
@@ -405,4 +405,15 @@ test('statistics: a long history fits a phone', async ({ page }) => {
   ).toBeLessThanOrEqual(width);
   await page.getByRole('radio', { name: 'Liisa' }).check();
   await expect(page.locator('.tips')).not.toContainText('left');
+});
+
+test('the first page shows the author, the source and the license', async ({ page }) => {
+  await page.goto('/');
+  const footer = page.locator('footer');
+  await expect(
+    footer.getByRole('link', { name: `DartDog by ${AUTHOR}` }),
+  ).toHaveAttribute('href', SOURCE_URL);
+  await expect(footer).toContainText('GPLv3');
+  await footer.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'test-results/footer.png' });
 });

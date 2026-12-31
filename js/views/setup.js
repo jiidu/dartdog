@@ -1,5 +1,6 @@
 import { GAMES, defaultOptions, getGame } from '../games/index.js';
 import { h, setChildren } from './dom.js';
+import { createFooter } from './footer.js';
 import { createHeader } from './header.js';
 
 const MAX_PLAYERS = 8;
@@ -147,6 +148,7 @@ export function createSetupView({ initialConfig, knownNames, onStart, onShowStat
     playerSection,
     ruleSection,
     startButton,
+    createFooter(),
   );
 }
 

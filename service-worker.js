@@ -31,6 +31,7 @@ const FILES = [
   'js/views/camera-overlay.js',
   'js/views/camera-panel.js',
   'js/views/dom.js',
+  'js/views/footer.js',
   'js/views/play.js',
   'js/views/score-input.js',
   'js/views/scoreboard.js',

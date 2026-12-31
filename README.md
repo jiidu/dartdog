@@ -11,7 +11,7 @@ Tap in your darts, or let a camera watch the board.
 `v0.1.0-alpha` · By JP Hakoluoto
 
 [![Tests](https://github.com/jiidu/dartdog/actions/workflows/test.yml/badge.svg)](https://github.com/jiidu/dartdog/actions/workflows/test.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-f58a1f.svg)](LICENSE)
+[![License: GPLv3](https://img.shields.io/badge/license-GPLv3-f58a1f.svg)](LICENSE)
 
 </div>
 
@@ -157,5 +157,9 @@ Bug reports and pull requests are welcome, above all about darts on real boards.
 
 ## License
 
-[MIT](LICENSE), copyright 2026 JP Hakoluoto. The Barlow Condensed font in `fonts/` is licensed under
-the [SIL Open Font License](fonts/OFL.txt).
+DartDog by JP Hakoluoto, copyright 2026, is free software under the [GNU GPLv3](LICENSE). You may use,
+change and share it, also commercially, as long as versions that you share stay under the same license
+with their source code available, and keep the attribution **DartDog by JP Hakoluoto** with a link to
+this project. The exact terms are in [NOTICE.md](NOTICE.md).
+
+The Barlow Condensed font in `fonts/` is licensed under the [SIL Open Font License](fonts/OFL.txt).

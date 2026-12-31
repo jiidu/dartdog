@@ -22,4 +22,5 @@ Recognition improves most from real boards. Please tell in the issue:
 The app has no build step and no runtime dependencies, and it should stay that way. List new files
 that the app needs in `service-worker.js`, or they are missing offline; a test checks the scripts.
 
-By contributing you agree that your work is published under the [MIT License](LICENSE).
+By contributing you agree that your work is published under the
+[GNU GPLv3](LICENSE) with the additional terms in [NOTICE.md](NOTICE.md).
