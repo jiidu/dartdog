@@ -8,7 +8,7 @@
 A free, open source darts scoreboard for phones, tablets and computers.<br />
 Tap in your darts, or let a camera watch the board.
 
-**[Play now](https://jiidu.github.io/dartdog/)** · `v0.1.3-alpha` · By JP Hakoluoto
+**[Play now](https://jiidu.github.io/dartdog/)** · `v0.1.4-alpha` · By JP Hakoluoto
 
 [![Tests](https://github.com/jiidu/dartdog/actions/workflows/test.yml/badge.svg)](https://github.com/jiidu/dartdog/actions/workflows/test.yml)
 [![License: GPLv3](https://img.shields.io/badge/license-GPLv3-f58a1f.svg)](LICENSE)
@@ -189,9 +189,35 @@ directions, and some almost hang.
 
 #### Timeline
 
+![Darts right with the first guess in each version. Real photos: 28, 47, 73 and 75%. Drawn darts: 89, 89, 87 and 90%. The goal is 95%.](docs/accuracy.svg)
+
+| Version         | Real photos | Drawn darts | What changed                                                                                 |
+| --------------- | ----------- | ----------- | -------------------------------------------------------------------------------------------- |
+| **0.1.0-alpha** | 28%         | 89%         | First camera scoring: finds the board by itself, steadies the picture, and asks when unsure  |
+| **0.1.1-alpha** | 47%         | 89%         | Recognises the whole dart and its direction from the wide flight, even when it leans         |
+| **0.1.2-alpha** | 73%         | 87%         | Learned from real photos: the tail is higher than the point, and how long a dart can look    |
+| **0.1.3-alpha** | 75%         | 90%         | Compares the picture with a model of the whole dart, and asks when two fields are likely     |
+| **0.1.4-alpha** | 75%         | 90%         | Same recognition; pictures of difficult darts can be saved and sent, if the player allows it |
+
+Every version was tried with the same 158 darts in real photos, from days that were not used for
+tuning, and the same 467 drawn darts. The numbers are a guide: the photos were taken nearly in front of
+the board, which is harder than the advised place at the side, and no real board at the side has been
+measured yet.
+
+**The goal is 95% right with the first guess** on a real board with the camera at the side. It is an
+estimate of what one camera can reach. In the rest DartDog should ask instead of scoring wrong.
+
+<details>
+<summary>All measurements</summary>
+
 What was changed, in order, and what it did. More than **4,600 darts** have been simulated, 197 of them
-photorealistic, and 580 darts in real photos have been tried. The steps use different darts, so compare only the
-numbers of the same row.
+photorealistic, and 580 darts in real photos have been tried.
+
+**Before** and **After** tell how many of the darts DartDog got right with its first guess, before and
+after that change. Both are measured with the same darts. A few rows measure something else, such as the
+darts that it asks about; they say so, and there a smaller number is better. Different rows use
+different darts, and real photos are harder than drawn ones, so compare only the two numbers of the same
+row.
 
 | Version         | Change                                                                                                                                                                 | Darts                     | Before | After  |
 | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- | ------ | ------ |
@@ -215,10 +241,13 @@ numbers of the same row.
 |                 | The same change with photorealistic pictures; wrong without asking 7 before, 3 after                                                                                   | 197 photorealistic        | 92%    | 93%    |
 |                 | The same change with real photos; asks about 42% of them, 35% before                                                                                                   | 158 real, days kept apart | 73%    | 75%    |
 | _Left out_      | The crossing of the shadow and the dart as a second measurement of the point: no gain after the model of the whole dart, and worse with some real photos               | 137 real photos           | 77%    | 73–77% |
+| **0.1.4-alpha** | Pictures of difficult darts can be saved and sent, if the player allows it; the recognition is the same                                                                | –                         | –      | –      |
 
 The 207 real darts are from days that were kept apart while improving, except that ten darts that were not
 noticed at all were used to find out why. One of the 207 is still not noticed. Real photos are still clearly harder than simulated ones,
 and that is the next thing to improve.
+
+</details>
 
 What the simulations taught:
 
@@ -294,9 +323,29 @@ with simulated pictures and photos by others.
 - **Tried the camera?** [Open an issue](https://github.com/jiidu/dartdog/issues/new/choose) and tell what
   worked and what did not: the setup, the angle, the light and the darts. A picture helps a lot, but
   issues are public, so check that nothing private is in it.
+- **Want to help the camera learn?** Turn on _Help improve DartDog_ in the settings of a game. See
+  [below](#pictures-of-difficult-darts).
 - **Have an idea or a good setup?** It is welcome as an issue too.
 - **Want to write code?** See [CONTRIBUTING.md](CONTRIBUTING.md), and [SECURITY.md](SECURITY.md) for
   vulnerabilities.
+
+### Pictures of difficult darts
+
+DartDog collects **nothing** unless you turn on _Help improve DartDog_, and it never sends anything by
+itself. When the setting is on:
+
+- **What is saved:** the darts that the camera was unsure of, with your answers, and the darts that it
+  got wrong, with your corrections. Each has the picture before and after the dart, the guess, the right
+  result and the place of the board. Names of players are not saved.
+- **What shows in the pictures:** only the dart and its nearest surroundings. Everything that the
+  recognition does not use is painted black.
+- **What is not saved:** darts that were recognised without a question or a correction, and darts that
+  the camera did not see at all.
+- **Where:** only in your browser, 18 MB at most. The oldest pictures make room for new ones.
+- **How to send them:** choose _Send on GitHub_. It saves the file and opens a ready
+  [issue](https://github.com/jiidu/dartdog/issues/new), where you attach the file and submit. You need a
+  GitHub account, and **issues are public**.
+- **What they are for:** finding out why darts go wrong, and measuring if a new version does better.
 
 ## License
 
