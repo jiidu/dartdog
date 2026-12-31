@@ -87,7 +87,7 @@ export function createPlayView({ initialMatch, records, onChange, onRematch, onE
     if (hit.sector === 0) {
       playMiss();
     } else {
-      playHit(hit);
+      playHit();
     }
     const state = replay(match);
     const isVisitOver = state.visit.hits.length === 0;

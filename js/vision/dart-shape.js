@@ -11,7 +11,26 @@ const CENTRE_SHARE = 0.72;
  * picture, so the allowed angle grows between these limits.
  */
 const MAX_SIDEWAYS = 0.8;
-const LEAN_LIMITS = { min: (32 * Math.PI) / 180, max: (100 * Math.PI) / 180 };
+const LEAN_MARGIN = 1.5;
+const LEAN_LIMITS = { min: (32 * Math.PI) / 180, max: (130 * Math.PI) / 180 };
+/**
+ * A dart comes down in an arc, so its tail stays higher than its point: about this much for every
+ * millimetre out of the board, measured from real photos of several days.
+ */
+const TAIL_RISE = 0.2;
+/** A dart cannot look longer than its whole length, at this lean to the side that shows it best. */
+const LONGEST_DART_MM = 150;
+const LONGEST_LEAN = (25 * Math.PI) / 180;
+/** Room for a poor guess of where the dart is: nearer to the camera it looks bigger. */
+const LONGEST_MARGIN = 1.35;
+/** Changes further from the middle are mostly the rim of the board, when the camera has moved. */
+const MAIN_PIECE_RADIUS_MM = 200;
+/** A stronger change than this tells no more, so that a bright spot does not beat a dart. */
+const STRONG_CHANGE = 60;
+/** Loose pieces may be parts of the dart or noise, so they count less than the main piece. */
+const LOOSE_PIECE_WEIGHT = 0.5;
+/** Loose pieces further than this from the rest of the dart are not a part of it. */
+const LARGEST_GAP_MM = 60;
 /** How much it counts that the wide flight is at the far end of the line and not at the point. */
 const FLIGHT_GAIN = 0.6;
 /** How far from the line a flight is seen, in millimetres: wider than any barrel. */
@@ -36,6 +55,14 @@ const SEARCH_LENGTH = 1.65;
 const WEAK_CHANGE = 0.5;
 const CLEAR_CHANGE = 1;
 const SAME_PLACE_PIXELS = 4;
+/**
+ * The shadow may go on in line with the dart. A place that is found without the shadow is used when
+ * it makes the length this much more likely, as a logarithm. It needs a camera that sees at least
+ * this share of the length: nearer to the front the length is a poor guess, and a dark barrel
+ * looks like a shadow.
+ */
+const CLEARLY_LIKELIER = 0.25;
+const MIN_SHARE_FOR_SHADOW = 0.5;
 /** Blurring makes the dart look longer by about this many pixels. */
 const BLUR_PIXELS = 2.5;
 
@@ -56,14 +83,15 @@ const PLAUSIBLE_LENGTH = { min: 0.72, max: 1.5 };
  * Returns { tip, alternatives }: the best guess and the other places where the tip may be.
  */
 export function findTip(groups, evidence, view) {
-  const pixels = nearbyPieces(groups, view);
+  const pixels = nearbyPieces(mainPieceFirst(groups, evidence, view), view);
   const middle = mean(pixels);
   const { base, vector } = estimateDart(view, middle, DART_LENGTH_MM, CENTRE_SHARE);
   const length = Math.hypot(vector.x, vector.y);
   const scale = pixelsPerMm(view, base);
   const expected = {
-    angle: Math.atan2(vector.y, vector.x),
+    angle: usualAngle(view, base),
     maxLean: largestLean(length / (DART_LENGTH_MM * scale)),
+    longest: longestInPicture(view, base),
   };
   const axis = fitAxis(pixels, expected, scale);
   if (!axis) {
@@ -88,10 +116,51 @@ export function findTip(groups, evidence, view) {
   return uncertainTip(tip, refined.direction, error);
 }
 
+/** The piece with the most change on the playing area comes first: that is the dart. */
+function mainPieceFirst(groups, { difference }, view) {
+  const changeOnBoard = (group) =>
+    group.reduce((sum, pixel) => {
+      const { x, y } = project(view.frameToBoard, pixel);
+      const isOnBoard = Math.hypot(x, y) < MAIN_PIECE_RADIUS_MM;
+      const change = changeAt(difference, view, pixel);
+      return isOnBoard ? sum + Math.min(STRONG_CHANGE, change) : sum;
+    }, 0);
+  return groups
+    .map((group) => ({ group, change: changeOnBoard(group) }))
+    .sort((a, b) => b.change - a.change)
+    .map(({ group }) => group);
+}
+
+/** The direction from the point to the tail in the picture, for a dart that landed as usual. */
+function usualAngle({ lift }, base) {
+  const start = lift(base, 0);
+  const tail = lift(
+    { x: base.x, y: base.y - TAIL_RISE * DART_LENGTH_MM },
+    DART_LENGTH_MM,
+  );
+  return Math.atan2(tail.y - start.y, tail.x - start.x);
+}
+
+/** The most pixels that a dart can cover here, whatever way it leans. */
+function longestInPicture({ lift }, base) {
+  const DIRECTIONS = 12;
+  const start = lift(base, 0);
+  const height = LONGEST_DART_MM * Math.cos(LONGEST_LEAN);
+  const sideways = LONGEST_DART_MM * Math.sin(LONGEST_LEAN);
+  const lengths = Array.from({ length: DIRECTIONS }, (_, index) => {
+    const angle = (index * 2 * Math.PI) / DIRECTIONS;
+    const x = base.x + Math.cos(angle) * sideways;
+    const y = base.y + Math.sin(angle) * sideways;
+    const tail = lift({ x, y }, height);
+    return Math.hypot(tail.x - start.x, tail.y - start.y);
+  });
+  return Math.max(...lengths) * LONGEST_MARGIN;
+}
+
 /** `seenShare` is how much of its length a straight dart shows: 0 from the front, 1 from the side. */
 function largestLean(seenShare) {
   const angle = Math.atan2(MAX_SIDEWAYS, Math.min(1, seenShare));
-  return Math.min(LEAN_LIMITS.max, Math.max(LEAN_LIMITS.min, angle));
+  return Math.min(LEAN_LIMITS.max, Math.max(LEAN_LIMITS.min, angle * LEAN_MARGIN));
 }
 
 function likelyTip(axis, evidence, view) {
@@ -101,8 +170,17 @@ function likelyTip(axis, evidence, view) {
     const length = Math.hypot(axis.end.x - tip.x, axis.end.y - tip.y);
     return Math.abs(Math.log(length / lengthInPicture(view, tip)));
   };
-  const isSamePlace = Math.hypot(clear.x - weak.x, clear.y - weak.y) <= SAME_PLACE_PIXELS;
-  return isSamePlace || oddness(weak) <= oddness(clear) ? weak : clear;
+  const isSamePlace = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) <= SAME_PLACE_PIXELS;
+  const isWeakLikelier = isSamePlace(clear, weak) || oddness(weak) <= oddness(clear);
+  const found = isWeakLikelier ? weak : clear;
+  if (lengthInPicture(view, found) < MIN_SHARE_FOR_SHADOW * DART_LENGTH_MM * axis.scale) {
+    return found;
+  }
+  const [unshaded] = [CLEAR_CHANGE, WEAK_CHANGE]
+    .map((share) => followToTip(axis, evidence, view, share, { skipsShadow: true }))
+    .sort((a, b) => oddness(a) - oddness(b));
+  const isLikelier = oddness(found) - oddness(unshaded) > CLEARLY_LIKELIER;
+  return isLikelier && !isSamePlace(found, unshaded) ? unshaded : found;
 }
 
 function hiddenError(scale) {
@@ -244,7 +322,7 @@ function nearbyPieces(groups, view) {
       const { x, y } = mean(group);
       return Math.hypot(x - middle.x, y - middle.y) <= reach;
     })
-    .flat();
+    .flatMap((group) => group.map(({ x, y }) => ({ x, y, isMain: group === groups[0] })));
 }
 
 function pixelsPerMm({ lift }, base) {
@@ -282,10 +360,13 @@ function fitAxis(pixels, expected, scale) {
   );
   const { x, y } = best.line.direction;
   const found = { angle: Math.atan2(y, x), maxLean: expected.maxLean };
-  const line = barrelLine(inliers, principalLine(inliers, found) ?? best.line, found);
-  const positions = inliers.map((pixel) => along(line, pixel));
-  const first = positions.reduce((a, b) => Math.min(a, b), Infinity);
-  const last = positions.reduce((a, b) => Math.max(a, b), -Infinity);
+  const near = inOneDart(inliers, best.line, expected.longest);
+  const line = barrelLine(near, principalLine(near, found) ?? best.line, found);
+  const { first, last } = connectedEnds(
+    inOneDart(inliers, line, expected.longest),
+    line,
+    LARGEST_GAP_MM * scale,
+  );
   return {
     ...line,
     first,
@@ -295,7 +376,52 @@ function fitAxis(pixels, expected, scale) {
       y: line.origin.y + line.direction.y * last,
     },
     scale,
+    longest: expected.longest,
   };
+}
+
+/** The pixels that fit in the length of one dart along the line, where there are most of them. */
+function inOneDart(pixels, line, longest) {
+  const positions = pixels.map((pixel) => Math.round(along(line, pixel)));
+  const { first, last } = fullestStretch([...new Set(positions)], longest);
+  return pixels.filter(
+    (_, index) => positions[index] >= first && positions[index] <= last,
+  );
+}
+
+/** The stretch of at most `longest` that has the most positions in it. */
+function fullestStretch(positions, longest) {
+  const sorted = [...positions].sort((a, b) => a - b);
+  let best = { first: sorted[0], last: sorted[0], count: 0 };
+  let start = 0;
+  sorted.forEach((last, end) => {
+    while (last - sorted[start] > longest) {
+      start += 1;
+    }
+    const count = end - start + 1;
+    if (count > best.count) {
+      best = { first: sorted[start], last, count };
+    }
+  });
+  return best;
+}
+
+/** The ends of the main piece, with the loose pieces that go on from it without a large gap. */
+function connectedEnds(pixels, line, largestGap) {
+  const sorted = pixels
+    .map((pixel) => ({ position: along(line, pixel), isMain: pixel.isMain }))
+    .sort((a, b) => a.position - b.position);
+  const main = sorted.filter(({ isMain }) => isMain);
+  const known = main.length > 0 ? main : sorted;
+  let first = known[0].position;
+  let last = known.at(-1).position;
+  for (const { position } of sorted) {
+    last = position > last && position - last <= largestGap ? position : last;
+  }
+  for (const { position } of sorted.reverse()) {
+    first = position < first && first - position <= largestGap ? position : first;
+  }
+  return { first, last };
 }
 
 /**
@@ -326,17 +452,23 @@ function barrelLine(pixels, line, expected) {
  */
 function lineSupport(line, pixels, halfWidth, expected) {
   const BIN_PIXELS = 2;
-  const bins = new Set();
+  /** Position of each bin on the line, and how much it counts. */
+  const bins = new Map();
   for (const pixel of pixels) {
     if (Math.abs(across(line, pixel)) <= halfWidth) {
-      bins.add(Math.round(along(line, pixel) / BIN_PIXELS));
+      const position = Math.round(along(line, pixel) / BIN_PIXELS) * BIN_PIXELS;
+      const weight = pixel.isMain ? 1 : LOOSE_PIECE_WEIGHT;
+      bins.set(position, Math.max(weight, bins.get(position) ?? 0));
     }
   }
   const angle = Math.atan2(line.direction.y, line.direction.x) - expected.angle;
   const lean = Math.acos(Math.cos(angle)) / expected.maxLean;
-  const ends = [...bins].map((bin) => bin * BIN_PIXELS);
+  const { first, last } = fullestStretch([...bins.keys()], expected.longest);
+  const inDart = [...bins].filter(([position]) => position >= first && position <= last);
+  const ends = inDart.map(([position]) => position);
+  const weight = inDart.reduce((sum, [, binWeight]) => sum + binWeight, 0);
   const flight = flightPlace(line, pixels, halfWidth / HALF_BARREL_MM, ends);
-  return bins.size * (1 - LEAN_PENALTY * lean * lean) * (1 + FLIGHT_GAIN * flight);
+  return weight * (1 - LEAN_PENALTY * lean * lean) * (1 + FLIGHT_GAIN * flight);
 }
 
 /** Where the wide part is on the line: 1 at its far end, -1 at the point, 0 when not seen. */
@@ -403,19 +535,28 @@ function directedLine(origin, angle) {
  * The place nearest to the board along the axis where the dart still shows. `share` of the normal
  * limit is enough for a change.
  */
-function followToTip(axis, { difference, threshold }, view, share) {
+function followToTip(
+  axis,
+  { difference, threshold },
+  view,
+  share,
+  { skipsShadow = false } = {},
+) {
   const STEP = 0.5;
   const limit = threshold * share;
   const isDartAt = (position) =>
-    [-2, -1, 0, 1, 2].some(
-      (side) => changeAt(difference, view, pointOn(axis, position, side)) > limit,
-    );
+    [-2, -1, 0, 1, 2].some((side) => {
+      const point = pointOn(axis, position, side);
+      const isShadow = skipsShadow && difference.isShadow(pixelAt(view, point));
+      return changeAt(difference, view, point) > limit && !isShadow;
+    });
   /** The expected length is a poor guess from the front, so the seen one counts too. */
   const SEEN_MARGIN = 1.3;
-  const longest = Math.max(
+  const likely = Math.max(
     lengthInPicture(view, tipFromEnd(axis, view)) * SEARCH_LENGTH,
     (axis.last - axis.first) * SEEN_MARGIN,
   );
+  const longest = Math.min(likely, axis.longest);
   const shows = [];
   for (let distance = 0; distance <= longest; distance += STEP) {
     shows.push(isDartAt(axis.last - distance));

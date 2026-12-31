@@ -373,8 +373,8 @@ test('entries by hand tick and vibrate until that is turned off', async ({ page 
   await page.addInitScript(() => {
     window.ticks = 0;
     window.vibrations = 0;
-    const { start } = OscillatorNode.prototype;
-    OscillatorNode.prototype.start = function countedStart(...times) {
+    const { start } = AudioBufferSourceNode.prototype;
+    AudioBufferSourceNode.prototype.start = function countedStart(...times) {
       window.ticks += 1;
       return start.apply(this, times);
     };
