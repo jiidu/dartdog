@@ -109,7 +109,7 @@ export function createCameraPanel({ onDart, onTakeout }) {
     tips = [];
     isCalibrating = true;
     showStatus(
-      'Drag the four yellow points to the outer edge of the double ring, between the numbers shown.',
+      'Drag the four orange points to the outer edge of the double ring, between the numbers shown.',
     );
     updateControls();
     redraw();

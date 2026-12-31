@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
-  <!-- The double ring of a dartboard: twenty segments, every other one yellow. -->
+  <!-- The double ring of a dartboard: twenty segments, every other one orange. -->
   <g fill="none" stroke-width="5">
-    <circle cx="50" cy="50" r="46" stroke="#34332f" />
-    <circle cx="50" cy="50" r="46" stroke="#f6c70e" pathLength="20" stroke-dasharray="1 1" transform="rotate(-99 50 50)" />
+    <circle cx="50" cy="50" r="46" stroke="#55555a" />
+    <circle cx="50" cy="50" r="46" stroke="#f58a1f" pathLength="20" stroke-dasharray="1 1" transform="rotate(-99 50 50)" />
   </g>
   <!-- The mascot, an orange Icelandic sheepdog: thick ruff, small upright ears, white blaze. -->
   <g stroke-linejoin="round">

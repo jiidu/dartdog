@@ -97,7 +97,10 @@ test('a checkout is suggested and follows the darts', async ({ page }) => {
   const hint = page.locator('.hint');
   await expect(hint).toHaveText('Checkout T20 T20 Bull');
   await page.screenshot({ path: 'test-results/checkout.png' });
+  await press(page, '2x');
+  await page.screenshot({ path: 'test-results/double.png' });
   await press(page, '3x');
+  await page.screenshot({ path: 'test-results/treble.png' });
   await press(page, '20');
   await expect(hint).toHaveText('Checkout T20 Bull');
   await press(page, '5');

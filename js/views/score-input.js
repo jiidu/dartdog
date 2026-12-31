@@ -14,7 +14,7 @@ export function createNumberPad(onHit) {
       'button',
       {
         type: 'button',
-        class: 'multiplier',
+        class: `multiplier m${value}`,
         'aria-pressed': 'false',
         onclick: toggle,
       },
