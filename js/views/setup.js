@@ -1,5 +1,5 @@
 import { GAMES, defaultOptions, getGame } from '../games/index.js';
-import { h } from './dom.js';
+import { h, setChildren } from './dom.js';
 
 const MAX_PLAYERS = 8;
 const MAX_NAME_LENGTH = 20;
@@ -60,7 +60,7 @@ export function createSetupView({ initialConfig, knownNames, onStart }) {
 
   function renderPlayers() {
     const unusedNames = knownNames.filter((name) => !config.players.includes(name));
-    playerSection.replaceChildren(
+    setChildren(playerSection, [
       h('h2', {}, 'Pelaajat'),
       h(
         'ol',
@@ -93,7 +93,7 @@ export function createSetupView({ initialConfig, knownNames, onStart }) {
         ),
       config.players.length > 1 &&
         h('button', { type: 'button', onclick: shufflePlayers }, 'Arvo järjestys'),
-    );
+    ]);
     startButton.disabled = config.players.length === 0;
   }
 
@@ -132,7 +132,12 @@ export function createSetupView({ initialConfig, knownNames, onStart }) {
   return h(
     'main',
     { class: 'setup' },
-    h('h1', {}, 'Dartdog'),
+    h(
+      'header',
+      { class: 'masthead' },
+      h('img', { src: 'icons/logo.svg', alt: '' }),
+      h('h1', {}, 'Dartdog'),
+    ),
     h('div', { class: 'setup-columns' }, playerSection, ruleSection),
     startButton,
   );

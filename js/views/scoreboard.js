@@ -8,7 +8,7 @@ const CRICKET_SYMBOLS = ['·', '/', '✕', 'Ⓧ'];
 export function renderScoreboard(state) {
   return h(
     'div',
-    { class: 'scoreboard' },
+    { class: `scoreboard ${state.game.id}` },
     state.players.map((player, index) => playerCard(state, player, index)),
   );
 }

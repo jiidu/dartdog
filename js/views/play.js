@@ -8,6 +8,7 @@ import {
   replay,
   undoDart,
 } from '../match.js';
+import { keepScreenOn } from '../wake-lock.js';
 import { createCameraPanel } from './camera-panel.js';
 import { h } from './dom.js';
 import { createBoardInput, createNumberPad } from './score-input.js';
@@ -72,6 +73,7 @@ export function createPlayView({ initialMatch, onChange, onRematch, onExit }) {
     camera.setVisitOpen(state.visit.hits.length > 0);
   }
 
+  const letScreenSleep = keepScreenOn();
   render();
   return {
     element: h(
@@ -81,8 +83,8 @@ export function createPlayView({ initialMatch, onChange, onRematch, onExit }) {
       h(
         'div',
         { class: 'controls' },
-        h('div', { class: 'button-row' }, undoButton, endVisitButton, exitButton),
         createNumberPad(enterHit),
+        h('div', { class: 'pad-row actions' }, undoButton, endVisitButton, exitButton),
         h(
           'details',
           {},
@@ -92,7 +94,10 @@ export function createPlayView({ initialMatch, onChange, onRematch, onExit }) {
         camera.element,
       ),
     ),
-    destroy: camera.stop,
+    destroy() {
+      camera.stop();
+      letScreenSleep();
+    },
   };
 }
 
@@ -168,6 +173,7 @@ function renderWinner(state, onRematch) {
   return h(
     'section',
     { class: 'visit winner', role: 'status' },
+    h('img', { src: 'icons/logo.svg', alt: '' }),
     h('h3', {}, `${state.players[state.winner].name} voitti!`),
     h(
       'button',

@@ -11,10 +11,11 @@ export function h(tag, attributes = {}, ...children) {
       element.setAttribute(name, value === true ? '' : value);
     }
   }
-  element.append(
-    ...children
-      .flat()
-      .filter((child) => child !== null && child !== false && child !== ''),
-  );
+  setChildren(element, children);
   return element;
+}
+
+/** Replaces the content. False, null and empty children are left out, so they can be conditional. */
+export function setChildren(element, children) {
+  element.replaceChildren(...children.flat().filter(Boolean));
 }
