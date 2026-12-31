@@ -75,12 +75,17 @@ function frame(darts = [], hasHand = false, brightness = 0) {
   return image;
 }
 
-/** Point, barrel and flight, straight out from the board, as the camera sees them. */
+/** `lean` tells how far aside the dart goes for each millimetre out of the board. */
+function leaned({ x, y, lean = { x: 0, y: 0 } }, height) {
+  return { x: x + lean.x * height, y: y + lean.y * height };
+}
+
+/** Point, barrel and flight as the camera sees them. */
 function drawDart(image, boardPoint) {
   const FLIGHT_START = 110;
   const length = boardPoint.hasLostFlight ? FLIGHT_START : 145;
   for (let height = 0; height < length; height += 0.5) {
-    const { x, y } = lift(boardPoint, height);
+    const { x, y } = lift(leaned(boardPoint, height), height);
     const radius = height < 30 ? 1 : height < FLIGHT_START ? 3 : 13;
     for (let dy = -radius; dy <= radius; dy += 1) {
       for (let dx = -radius; dx <= radius; dx += 1) {
@@ -244,6 +249,14 @@ test('a dart next to a wire has both sides as options', () => {
   };
   assert.deepEqual(optionsAt(0), ['20']);
   assert.deepEqual(optionsAt(9), ['1', '20']);
+});
+
+test('darts that lean or hang are scored where their point is', () => {
+  const HANGING = { x: 0, y: 0.6 };
+  const UP = { x: 0, y: -0.6 };
+  assert.deepEqual(settle(readyTracker(), [{ ...T20, lean: HANGING }]), ['T20']);
+  assert.deepEqual(settle(readyTracker(), [{ ...T20, lean: UP }]), ['T20']);
+  assert.deepEqual(settle(readyTracker(), [{ ...S3, lean: UP }]), ['3']);
 });
 
 test('accuracy over the whole board', () => {
