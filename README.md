@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="icons/logo.svg" width="140" alt="DartDog logo: an orange Icelandic sheepdog inside the double ring of a dartboard" />
+  <img src="icons/logo.svg" width="140" alt="DartDog logo: a black silhouette of an Icelandic sheepdog on orange" />
 
 # DartDog
 
@@ -30,6 +30,7 @@ Tap in your darts, or let a camera watch the board.
   with export to a spreadsheet
 - **Asks when unsure:** if a dart is next to a wire, the camera offers the likely scores to choose from
 - **A caller for the camera:** every dart it sees is read aloud, and so is the score
+- **Felt and heard:** a small tick and vibration confirm every tap; both can be turned off in _Settings_
 - **Easy corrections:** undo, or tap a dart to change it
 - **Works everywhere:** installs from the browser and works offline
 - **Private:** no account and no tracking; players, games and camera pictures stay on your device
@@ -90,6 +91,8 @@ The game never stops for the camera:
 - **Bounced off or not seen:** the visit is filled with misses when the darts are pulled out, and
   DartDog asks if that was right.
 - **Fell out of the board:** the dart becomes a miss, and one tap gives the score back.
+- **Bumped camera or stand:** DartDog finds the board again and goes on with the darts that are in it.
+  A dart that lands at the same moment may have to be entered by hand.
 - **Lost flight:** the dart keeps its score, and a dart without a flight is recognised too.
 
 ### How the recognition works
@@ -98,29 +101,80 @@ Everything runs on your device in plain JavaScript, without a trained model or a
 
 1. **Finding the board:** the red and green rings give its outline and the bull its perspective. Pieces
    that do not look like a ring are left out, so a red wall or bricks do not confuse it.
-2. **Seeing a change:** several frames are averaged and compared with the board before the throw. The
+2. **Keeping still:** a stand trembles when a dart hits. Every picture is moved back to its place with
+   an accuracy of some hundredths of a pixel, and after a bump the whole view is matched again.
+3. **Seeing a change:** several frames are averaged and compared with the board before the throw. The
    limit follows the noise of the camera, and shadows are told apart from darts.
-3. **Finding the point:** the angle of the camera tells which way a dart must point in the picture. The
+4. **Finding the point:** the angle of the camera tells which way a dart must point in the picture. The
    axis of the dart is fitted without the flight and followed to the board.
-4. **Knowing when it is unsure:** the possible error of the point is projected on the board. If it
+5. **Knowing when it is unsure:** the possible error of the point is projected on the board. If it
    reaches another score, DartDog asks.
 
 ### How well it works
 
 **These results are from simulated pictures. It has not been tested with a real board yet.** The
-simulation draws a board in 3D with darts of random length, thickness and colours, and adds noise,
-shadows, coloured walls and different lights.
+simulation draws a board in 3D with its wires and numbers, and darts of random length, thickness and
+colours. It adds noise, blur, lens distortion, shadows, coloured walls, different lights, and a camera
+that trembles or is bumped between the darts.
 
-| 660 darts, camera to the side or above                  | Result     |
-| ------------------------------------------------------- | ---------- |
-| Right at once                                           | 92%        |
-| Asked for confirmation                                  | 34%        |
-| Wrong without asking                                    | 1 dart     |
-| Typical error of the point (median in each scene)       | 0.6–2.2 mm |
-| Straight from the front, not advised (60 further darts) | 53% right  |
+| 720 darts in 20 scenes, camera to the side or above | Result |
+| --------------------------------------------------- | ------ |
+| Right at once                                       | 85%    |
+| Asked for confirmation                              | 27%    |
+| Wrong without asking                                | 4%     |
+| Not seen                                            | 3%     |
+| Typical error of the point (median)                 | 0.9 mm |
+| Right when the camera is bumped before every dart   | 72–83% |
 
-One camera cannot see a point that is hidden behind another dart, so some corrections by hand are
+The hardest darts are those with a black point in a black field, and those seen from a very steep
+angle. One camera cannot see a point that is hidden behind another dart, so some corrections by hand are
 still to be expected.
+
+### How it was simulated and tuned
+
+<p align="center">
+  <img src="docs/simulation.jpg" width="640" alt="Four simulated camera pictures: from the side, strong shadows, a brick wall in dim light, and black points in black fields" />
+</p>
+
+There is no trained model behind this, only geometry, so every idea can be measured. The simulator
+throws darts at a drawn board, shows the pictures to the recognition frame by frame, and compares the
+answers with the places where the darts really are. Thousands of darts have been thrown this way.
+
+- **Every dart is different:** length, thickness, the colours of the point, barrel, shaft and flight,
+  and how it leans. The camera is never in exactly the same place either.
+- **The same darts for every version:** old and new versions watch exactly the same pictures, so a
+  difference comes from the change and not from luck.
+- **Ideas that do not help are left out,** even if they sound clever.
+
+What the simulations taught:
+
+| Problem             | What was found                                                                      | What DartDog does                                                                         |
+| ------------------- | ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| **Trembling stand** | A movement of a tenth of a pixel makes every wire look like a change                | Moves each picture back to its place and allows more difference at sharp edges            |
+| **Bumped camera**   | Turning by less than half a degree dropped the result to about one dart in ten      | Notices that the edges are off, finds the board again and matches the view to the old one |
+| **Thin point**      | A line through the whole dart follows the wide flight and misses the point sideways | Fits the line again to the middle of the barrel and the point                             |
+| **Shadows**         | The shadow starts at the point and continues in line with the dart                  | Leaves out what is only darker but has the same colour, when looking for a new dart       |
+| **Coloured walls**  | A red wall or bricks look like the rings                                            | Looks for small red and green pieces next to each other                                   |
+| **Lost flight**     | A dart that suddenly looks shorter seems to have fallen out                         | Watches only the part nearest to the point                                                |
+
+The version with the steady picture, the bumped camera and the new line was compared with the one
+before it on the same 180 darts in 20 scenes: **56% → 86% right**, and 12 → 5 wrong without asking.
+
+#### A black point in a black field
+
+This is the hardest case, and it is **not fully solved**. A black point in front of a black field
+changes almost nothing in the picture, so the dart seems to end where its barrel begins, about 30 mm
+too early.
+
+- **What helps now:** a much weaker change is enough along the line of the dart than elsewhere,
+  because a dart is known to be there. If the dart still looks too short, the point is measured back
+  from the end of the flight with the usual length of a dart, and DartDog asks.
+- **What did not help:** noticing that the dart ends thick, and adding the usual length of a point. It
+  corrected some darts and spoiled as many others, because shadows also make the end look thick. The
+  result was no better (86–87% right with and without it), so it was left out.
+- **What you can do:** use bright points if you can, and light the board well.
+
+Try it yourself with `npm run simulate`, or one scene with `npm run simulate -- --scene shadows`.
 
 Browsers allow the camera only on `localhost` or over HTTPS.
 
@@ -140,11 +194,13 @@ release: 0.1.0-alpha, 0.1.1-alpha and so on.
 npm test                          # game rules and dart detection
 npx playwright install            # once
 npm run test:e2e                  # the app in a browser, with a simulated camera
+npm run simulate                  # accuracy of the recognition, takes some minutes
 npm run format
 ```
 
 - `js/match.js` replays a match from its list of darts; `js/games/` has the rules of each game
 - `js/vision/` detects darts and does not depend on the page, apart from `camera.js`
+- `tests/simulation/` draws darts and measures the recognition; `--js` compares versions of `js/`
 - `js/stats/` saves the matches and calculates the statistics and tips
 - `js/views/` draws the page
 - `service-worker.js` keeps a copy of the files listed in it for offline use

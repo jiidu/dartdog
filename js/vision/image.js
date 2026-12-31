@@ -103,9 +103,11 @@ export function compareGray(image, reference, region, threshold) {
  * channels are written out instead of looped over, because this runs for every pixel.
  */
 export class ColorDifference {
-  constructor(image, reference, region) {
+  /** `tolerance` has for each pixel the difference that is not counted. */
+  constructor(image, { pixels: reference, tolerance }, region) {
     this.image = image;
     this.reference = reference;
+    this.tolerance = tolerance;
     let red = 0;
     let green = 0;
     let blue = 0;
@@ -127,7 +129,7 @@ export class ColorDifference {
     const red = Math.abs(image[i] - reference[i] - this.redShift);
     const green = Math.abs(image[i + 1] - reference[i + 1] - this.greenShift);
     const blue = Math.abs(image[i + 2] - reference[i + 2] - this.blueShift);
-    return Math.max(red, green, blue);
+    return Math.max(red, green, blue) - this.tolerance[pixel];
   }
 
   isShadow(pixel) {

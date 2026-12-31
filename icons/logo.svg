@@ -1,22 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
-  <!-- The double ring of a dartboard: twenty segments, every other one orange. -->
-  <g fill="none" stroke-width="5">
-    <circle cx="50" cy="50" r="46" stroke="#55555a" />
-    <circle cx="50" cy="50" r="46" stroke="#f58a1f" pathLength="20" stroke-dasharray="1 1" transform="rotate(-99 50 50)" />
-  </g>
-  <!-- The mascot, an orange Icelandic sheepdog: thick ruff, small upright ears, white blaze. -->
-  <g stroke-linejoin="round">
-    <path d="M29 43L25 22L44 32Z M71 43L75 22L56 32Z" fill="#c9661a" stroke="#c9661a" stroke-width="4" />
-    <path d="M31 36L29 27L38 32Z M69 36L71 27L62 32Z" fill="#7d3d12" stroke="#7d3d12" stroke-width="2" />
-    <path d="M50 29C62 29 71 35 74 44L82 50L78 53L84 61L78 62L81 71L73 71L73 79L65 78L62 86L55 83L50 89L45 83L38 86L35 78L27 79L27 71L19 71L22 62L16 61L22 53L18 50L26 44C29 35 38 29 50 29Z" fill="#c9661a" stroke="#c9661a" stroke-width="2" />
-    <path d="M50 31C63 31 71 40 72 51C73 64 63 77 50 78C37 77 27 64 28 51C29 40 37 31 50 31Z" fill="#e8872f" />
-    <path d="M50 32C51.5 40 53 47 56 53C63 56 65 62 63 68C61 74 56 78 50 78C44 78 39 74 37 68C35 62 37 56 44 53C47 47 48.5 40 50 32Z" fill="#fff" />
-    <path d="M36 77L41 78L50 80L59 78L64 77L61 84L55 81.5L50 87.5L45 81.5L39 84Z" fill="#fff" />
-  </g>
-  <g fill="#161616">
-    <circle cx="38" cy="50" r="3" />
-    <circle cx="62" cy="50" r="3" />
-    <path d="M43.5 58Q50 54.5 56.5 58Q56 64 50 66Q44 64 43.5 58Z" />
-  </g>
-  <path d="M50 65V69Q46.5 73.5 42.5 71M50 69Q53.5 73.5 57.5 71" fill="none" stroke="#161616" stroke-width="1.8" stroke-linecap="round" />
+  <!-- The mascot as a silhouette: an Icelandic sheepdog with a thick ruff and upright ears. -->
+  <rect x="2" y="2" width="96" height="96" rx="22" fill="#f58a1f" />
+  <path
+    transform="translate(45 61) scale(1.2) translate(-50 -50)"
+    fill="#121212"
+    d="M48 33C49 27.5 51.5 23.5 55 21C55 17 55.8 13.5 57.5 10.5C58.3 9.2 59.6 9.2 60.4 10.5C62.2 13.3 63.6 16.3 64.4 19.4C67.2 20.4 69.2 22.2 70.4 24.8L79 27.5C80.5 28 81 29.3 80.5 30.8C79.8 33 77.8 34.2 75 34.4L68.5 35C67.6 37.5 68.4 40 70.2 42.4C69.6 43 69 43.3 68.2 43.4C69.2 46.6 70.8 49.2 73 51.4C71.8 52.2 70.6 52.6 69.2 52.6C69.4 55.6 70 58 71.2 60.2C69.4 60.9 68 61 66.4 60.8C65.5 66 61 70.5 55 72.5C46.5 75 37 73.5 30 68.5C31.6 67.6 32.6 66.4 33.2 65C31 64.8 29 64 27.4 62.6C31 61.2 33.6 59 35.2 56C33.8 55.6 32.6 54.8 31.8 53.6C36 52.6 39.4 50.2 41.6 46.8C40.8 46.2 40.2 45.4 39.9 44.4C44 42.6 47 38.5 48 33Z"
+  />
 </svg>
