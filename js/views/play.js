@@ -17,6 +17,8 @@ import {
   undoDart,
 } from '../match.js';
 import { nicknameOfLastVisit } from '../nicknames.js';
+import { createCollector } from '../samples/collector.js';
+import { CHECKED_BY } from '../samples/labels.js';
 import { playHit, playMiss, playNotRecognised, say } from '../sound.js';
 import { keepScreenOn } from '../wake-lock.js';
 import { createCelebration } from './celebration.js';
@@ -34,10 +36,11 @@ export function createPlayView({ initialMatch, records, onChange, onRematch, onE
   /** Indexes in the match of the darts that the camera sees in the board, in its own order. */
   let seenDarts = [];
 
+  const collector = createCollector();
   const celebration = createCelebration();
   const summary = h('div', { class: 'summary' });
   const camera = createCameraPanel({
-    onDart(hit, options) {
+    onDart(hit, options, sighting) {
       const isMatchOver = replay(match).winner !== null;
       if (isMatchOver) {
         return;
@@ -46,6 +49,7 @@ export function createPlayView({ initialMatch, records, onChange, onRematch, onE
       const question = uncertainDart(position, options);
       seenDarts.push(position);
       questions.push(...(question ? [question] : []));
+      collector.add(position, options, sighting);
       update(addDart(match, hit));
       announceDart(hit, question);
     },
@@ -59,6 +63,7 @@ export function createPlayView({ initialMatch, records, onChange, onRematch, onE
       // A dart must stay in the board until it is pulled out, or it scores nothing.
       questions = questions.filter((question) => question.position !== position);
       questions.push(fallenDart(position, hit));
+      collector.settle(position);
       update(correctDart(match, position - visit.firstDart, MISS));
       playMiss();
       say(`${dartCall(hit)} fell out`);
@@ -111,15 +116,16 @@ export function createPlayView({ initialMatch, records, onChange, onRematch, onE
   function answer(question, hit) {
     questions = questions.filter((other) => other !== question);
     const visit = correctableVisit(replay(match));
+    collector.confirm(question.position, CHECKED_BY.question);
     enter(correctDart(match, question.position - visit.firstDart, hit));
   }
 
   function enterHit(hit) {
     if (correctedDart !== null) {
       const { firstDart } = correctableVisit(replay(match));
-      questions = questions.filter(
-        ({ position }) => position !== firstDart + correctedDart,
-      );
+      const corrected = firstDart + correctedDart;
+      questions = questions.filter(({ position }) => position !== corrected);
+      collector.confirm(corrected, CHECKED_BY.correction);
     }
     enter(
       correctedDart === null
@@ -138,6 +144,7 @@ export function createPlayView({ initialMatch, records, onChange, onRematch, onE
     const hasDartsLeft = replay(nextMatch).visit.hits.length > 0;
     const isUndone = nextMatch.darts.length < match.darts.length;
     match = nextMatch;
+    collector.follow(match.darts, correctableVisit(replay(match))?.firstDart ?? 0);
     correctedDart = null;
     onChange(match);
     render();

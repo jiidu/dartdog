@@ -294,20 +294,15 @@ test('a larger but weaker change at the rim is not taken for the dart', () => {
 
 test('a dart that shows only in pieces is large enough, but scattered noise is not', () => {
   const tracker = readyTracker();
+  const isDart = (groups) => tracker.piecesOfDart(groups).length >= tracker.minDart;
   const half = Math.ceil(tracker.minDart * 0.5);
   const pieceAt = (x, y, size = half) =>
     Array.from({ length: size }, (_, index) => ({ x: x + (index % 10), y }));
-  assert.equal(tracker.isLargeEnough([pieceAt(400, 200)]), false);
-  assert.equal(
-    tracker.isLargeEnough([pieceAt(400, 200), pieceAt(420, 210), pieceAt(440, 220)]),
-    true,
-  );
-  assert.equal(
-    tracker.isLargeEnough([pieceAt(400, 60), pieceAt(300, 400), pieceAt(600, 400)]),
-    false,
-  );
+  assert.equal(isDart([pieceAt(400, 200)]), false);
+  assert.equal(isDart([pieceAt(400, 200), pieceAt(420, 210), pieceAt(440, 220)]), true);
+  assert.equal(isDart([pieceAt(400, 60), pieceAt(300, 400), pieceAt(600, 400)]), false);
   const specks = Array.from({ length: 40 }, (_, index) => pieceAt(400 + index, 200, 10));
-  assert.equal(tracker.isLargeEnough(specks), false);
+  assert.equal(isDart(specks), false);
 });
 
 test('a point that does not show on its field is placed by the rest of the dart', () => {

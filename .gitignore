@@ -1,3 +1,6 @@
 node_modules/
 test-results/
 playwright-report/
+
+# Pictures exported from the app may show private things
+dartdog-pictures*.json
