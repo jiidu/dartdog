@@ -89,6 +89,21 @@ or as JSON with every dart.
 4. **Press _Alignment done_** and keep the board empty until the status says _Ready_.
 5. **Throw.** After three darts pull them out; the next player starts when the board is empty.
 
+### Setup ideas
+
+DartDog runs where the camera is connected, so choose the device whose screen you want to look at. If
+there are several cameras, pick one from the list after starting the camera.
+
+| Setup                          | Good to know                                                                                                                                                                                                                 |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Laptop and a USB webcam**    | The webcam stands beside the board and the laptop on a table, with a large screen to read. An ordinary USB cable works up to about 5 metres; a longer distance needs an active extension cable or a powered hub between them |
+| **Phone on a tripod**          | The easiest start: phones have good cameras and need no cables. Use the camera on the back, and a charger for long evenings                                                                                                  |
+| **Tablet in a stand**          | As a phone, but the score is easier to read from a distance                                                                                                                                                                  |
+| **Laptop with its own camera** | Nothing else is needed, but the laptop must stand close to the board and to the side of it, where a dart cannot hit it                                                                                                       |
+
+Whatever you choose, keep the camera out of the way of bouncing darts, and the stand where nobody walks.
+A lamp that shines from the side is fine too. Found a setup that works well? [Tell about it](#feedback-and-contributing).
+
 The game never stops for the camera:
 
 - **Unclear dart:** the best guess is scored, and DartDog asks, for example, _T20, 20 or Other_.
@@ -233,10 +248,18 @@ npm run format
 - `js/views/` draws the page
 - `service-worker.js` keeps a copy of the files listed in it for offline use
 
-## Contributing
+## Feedback and contributing
 
-Bug reports and pull requests are welcome, above all about darts on real boards. See
-[CONTRIBUTING.md](CONTRIBUTING.md), and [SECURITY.md](SECURITY.md) for vulnerabilities.
+**All test feedback and help with the development is welcome**, from a single wrong dart to new code.
+Results from real boards are the most valuable of all, because so far the camera has only been tested
+with simulated pictures.
+
+- **Tried the camera?** [Open an issue](https://github.com/jiidu/dartdog/issues/new/choose) and tell what
+  worked and what did not: the setup, the angle, the light and the darts. A picture helps a lot, but
+  issues are public, so check that nothing private is in it.
+- **Have an idea or a good setup?** It is welcome as an issue too.
+- **Want to write code?** See [CONTRIBUTING.md](CONTRIBUTING.md), and [SECURITY.md](SECURITY.md) for
+  vulnerabilities.
 
 ## License
 
