@@ -30,6 +30,8 @@ export function replay({ config, darts }) {
     winner: null,
     visit: null,
     lastVisit: null,
+    /** Every finished visit, for the statistics. */
+    visits: [],
   };
   startVisit(state, 0, 0);
   darts.forEach((hit, index) => applyDart(state, hit, index + 1));
@@ -150,8 +152,10 @@ function applyDart(state, hit, dartsSoFar) {
 
 function finishVisit(state, player) {
   player.dartsThrown += state.visit.hits.length;
-  player.progress += state.game.progress(state.visit.before, player.game);
+  state.visit.progress = state.game.progress(state.visit.before, player.game);
+  player.progress += state.visit.progress;
   state.lastVisit = state.visit;
+  state.visits.push(state.visit);
 }
 
 /** Returns the player who starts the next leg. */

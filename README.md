@@ -23,6 +23,8 @@ Tap in your darts, or let a camera watch the board.
 - **Three games:** X01, Cricket and Around the clock, with legs and sets for 1–8 players
 - **Checkout suggestions:** for example `T15 D20`, updated after every dart
 - **Camera scoring:** finds the board by itself and scores the darts (experimental)
+- **Statistics for each player:** development curves, checkouts, doubles and tips on what to practise,
+  with export to a spreadsheet
 - **Asks when unsure:** if a dart is next to a wire, the camera offers the likely scores to choose from
 - **A caller for the camera:** every dart it sees is read aloud, and so is the score
 - **Easy corrections:** undo, or tap a dart to change it
@@ -50,6 +52,19 @@ Open <http://localhost:8080>.
 
 Press **2x** or **3x** before the number for a double or a treble. The numbers turn blue or green, so
 you see what you are about to enter.
+
+## Statistics
+
+<p align="center">
+  <img src="docs/statistics.png" width="300" alt="Practice tips, figures and the development curve of a player, with example data" />
+</p>
+
+Every match is saved on the device under the names of the players. _Statistics_ on the first page shows
+the averages, the best turns and legs, and how often each double is hit, with a curve that follows
+the latest five matches. The tips appear once there are enough darts to tell skill from luck.
+
+Clearing the data of the browser also removes the statistics. _Export_ saves them as a spreadsheet (CSV),
+or as JSON with every dart.
 
 ## Camera scoring
 
@@ -95,11 +110,11 @@ shadows, coloured walls and different lights.
 
 | 660 darts, camera to the side or above                  | Result     |
 | ------------------------------------------------------- | ---------- |
-| Right at once                                           | 92 %       |
-| Asked for confirmation                                  | 34 %       |
+| Right at once                                           | 92%        |
+| Asked for confirmation                                  | 34%        |
 | Wrong without asking                                    | 1 dart     |
 | Typical error of the point (median in each scene)       | 0.6–2.2 mm |
-| Straight from the front, not advised (60 further darts) | 53 % right |
+| Straight from the front, not advised (60 further darts) | 53% right  |
 
 One camera cannot see a point that is hidden behind another dart, so some corrections by hand are
 still to be expected.
@@ -128,6 +143,7 @@ npm run format
 
 - `js/match.js` replays a match from its list of darts; `js/games/` has the rules of each game
 - `js/vision/` detects darts and does not depend on the page, apart from `camera.js`
+- `js/stats/` saves the matches and calculates the statistics and tips
 - `js/views/` draws the page
 - `service-worker.js` keeps a copy of the files listed in it for offline use
 
