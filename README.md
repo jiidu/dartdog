@@ -18,6 +18,16 @@ npm start
 
 Open <http://localhost:8080>. Browsers allow the camera only on `localhost` or over HTTPS.
 
+## Installing on a phone, tablet or computer
+
+Dartdog is a web app that can be installed from the browser and then works offline. It has to be
+published on an HTTPS address first: any static file host will do, because there is no build step.
+
+- **Android, Windows, Linux (Chrome, Edge):** _Install app_ in the browser menu
+- **iPhone, iPad (Safari):** Share → _Add to Home Screen_
+
+Every device keeps its own matches and players.
+
 ## Games
 
 - **X01:** 101, 170, 301, 501 or 701, straight or double in, straight, double or master out,
@@ -47,7 +57,7 @@ cannot see a point hidden behind another dart, so expect to correct some darts b
 
 ```
 npm test                          # game rules and dart detection
-npx playwright install chromium   # once
+npx playwright install            # once
 npm run test:e2e                  # the app in a browser, with a simulated camera
 npm run format
 ```
@@ -55,3 +65,6 @@ npm run format
 - `js/match.js` replays a match from its list of darts; `js/games/` has the rules of each game
 - `js/vision/` detects darts and does not depend on the page, apart from `camera.js`
 - `js/views/` draws the page
+- `service-worker.js` keeps a copy of the files listed in it for offline use
+
+The Barlow Condensed font in `fonts/` is licensed under the SIL Open Font License.

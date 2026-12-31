@@ -35,6 +35,7 @@ test('scoring by hand, correction, undo and reload', async ({ page }) => {
   await press(page, 'Tupla');
   await press(page, '13');
   await expect(score(page, 'Liisa')).toHaveText('475');
+  await page.screenshot({ path: 'test-results/desktop.png' });
   await press(page, 'Kumoa');
   await expect(score(page, 'Liisa')).toHaveText('501');
 
@@ -54,23 +55,63 @@ test('scoring from the board picture', async ({ page }) => {
   await expect(score(page, 'Matti')).toHaveText('441');
 });
 
-test('all games start and fit a phone', async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 740 });
-  for (const game of ['X01', 'Cricket', 'Kello']) {
+for (const game of ['X01', 'Cricket', 'Kello']) {
+  test(`${game} fits a small phone without scrolling`, async ({ page }) => {
+    const screen = { width: 360, height: 640 };
+    await page.setViewportSize(screen);
     await page.goto('/');
-    await page.evaluate(() => localStorage.clear());
-    await page.reload();
-    await page.getByLabel('Pelaajan nimi').fill('Matti');
-    await press(page, 'Lisää');
+    for (const name of ['Matti', 'Liisa']) {
+      await page.getByLabel('Pelaajan nimi').fill(name);
+      await press(page, 'Lisää');
+    }
     await page.getByLabel(game, { exact: true }).check();
+    await expect(page.locator('#app')).not.toContainText('false');
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(screen.width);
+    await page.screenshot({ path: `test-results/setup-${game}.png`, fullPage: true });
     await press(page, 'Aloita peli');
-    await press(page, '1');
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - window.innerWidth,
-    );
-    await page.screenshot({ path: `test-results/phone-${game}.png`, fullPage: true });
-    expect(overflow).toBeLessThanOrEqual(0);
-  }
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    for (const number of ['20', '1', '1']) {
+      await press(page, number);
+    }
+    await page.screenshot({ path: `test-results/phone-${game}.png` });
+    const width = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(width).toBeLessThanOrEqual(screen.width);
+    const bottom = await page
+      .getByRole('button', { name: 'Kumoa' })
+      .evaluate((button) => button.getBoundingClientRect().bottom + window.scrollY);
+    expect(bottom).toBeLessThanOrEqual(screen.height);
+  });
+}
+
+test('the winner is announced', async ({ page }) => {
+  await page.goto('/');
+  await page.getByLabel('Pelaajan nimi').fill('Matti');
+  await press(page, 'Lisää');
+  await page.getByLabel('101', { exact: true }).check();
+  await press(page, 'Aloita peli');
+  await press(page, 'Tripla');
+  await press(page, '17');
+  await press(page, 'Bull 50');
+  await expect(page.getByText('Matti voitti!')).toBeVisible();
+  await page.screenshot({ path: 'test-results/winner.png' });
+  await press(page, 'Uusi peli samoilla');
+  await expect(score(page, 'Matti')).toHaveText('101');
+});
+
+test('works offline after the first visit', async ({ page, context, browserName }) => {
+  test.skip(
+    browserName !== 'chromium',
+    'Playwright supports service workers in Chromium',
+  );
+  await page.goto('/');
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await context.setOffline(true);
+  await page.reload();
+  await startGame(page, 'Matti');
+  await press(page, '20');
+  await expect(score(page, 'Matti')).toHaveText('481');
 });
 
 /** Board millimetres to a position in the simulated 1280 x 720 picture, seen at a slant. */
