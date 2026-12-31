@@ -161,22 +161,51 @@ button.primary:hover:enabled {
   font-size: 0.8rem;
 }
 
+.icon {
+  margin-right: 0.45em;
+  font-size: 0.9em;
+}
+
 /* Setup */
 
+/* One narrow column on every screen: the choices are read from top to bottom. */
 .setup {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 1rem;
-  max-width: 64rem;
+  gap: 1.75rem;
+  max-width: 34rem;
   margin: 0 auto;
   padding: 1rem;
 }
 
-.setup-columns {
+.setup .games {
+  justify-self: stretch;
+}
+
+.games .choices {
   display: grid;
-  margin: 1rem 0;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
-  gap: 2rem 3rem;
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.setup .games label > span {
+  align-content: center;
+  gap: 0.25rem;
+  height: 100%;
+  min-height: 5.5rem;
+  padding: 0.5rem;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.games .icon {
+  margin: 0;
+  font-size: 1.6rem;
+}
+
+.match-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap) 1.25rem;
 }
 
 .start {
@@ -265,7 +294,7 @@ legend {
   cursor: pointer;
 }
 
-.choices span {
+.choices label > span {
   display: grid;
   place-items: center;
   min-width: 2.75rem;

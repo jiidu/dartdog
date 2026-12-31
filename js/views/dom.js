@@ -15,6 +15,11 @@ export function h(tag, attributes = {}, ...children) {
   return element;
 }
 
+/** Emoji beside a text, never instead of it. Screen readers skip the emoji. */
+export function withIcon(icon, text) {
+  return [h('span', { class: 'icon', 'aria-hidden': 'true' }, icon), text];
+}
+
 /** Replaces the content. False, null and empty children are left out, so they can be conditional. */
 export function setChildren(element, children) {
   element.replaceChildren(...children.flat().filter(Boolean));

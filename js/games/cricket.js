@@ -5,6 +5,7 @@ export const MARKS_TO_CLOSE = 3;
 
 export const cricket = {
   id: 'cricket',
+  icon: '🦗',
   name: 'Cricket',
   description: 'Close 15–20 and the bull with three hits each, and collect points.',
   statLabel: 'MPR',
@@ -14,8 +15,8 @@ export const cricket = {
       label: 'Points',
       defaultValue: 'standard',
       choices: [
-        { value: 'standard', label: 'To yourself' },
-        { value: 'cutThroat', label: 'To opponents (cut-throat)' },
+        { value: 'standard', label: 'Standard' },
+        { value: 'cutThroat', label: 'Cut-throat' },
       ],
     },
   ],
@@ -57,6 +58,18 @@ export const cricket = {
 
   mainFigure(state) {
     return `${state.points}`;
+  },
+
+  visitCall(before, after) {
+    const marks = after.usefulMarks - before.usefulMarks;
+    if (marks === 0) {
+      return 'No score';
+    }
+    return marks === 1 ? '1 mark' : `${marks} marks`;
+  },
+
+  needCall() {
+    return '';
   },
 
   hint() {

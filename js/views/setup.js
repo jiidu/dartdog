@@ -1,5 +1,5 @@
 import { GAMES, defaultOptions, getGame } from '../games/index.js';
-import { h, setChildren } from './dom.js';
+import { h, setChildren, withIcon } from './dom.js';
 import { createHeader } from './header.js';
 
 const MAX_PLAYERS = 8;
@@ -30,11 +30,11 @@ export function createSetupView({ initialConfig, knownNames, onStart }) {
   const config = structuredClone(initialConfig);
   const playerSection = h('section', { class: 'panel' });
   const ruleSection = h('section', { class: 'panel' });
-  const startButton = h(
-    'button',
-    { type: 'button', class: 'primary start', onclick: () => onStart(config) },
-    'Start game',
-  );
+  const startButton = h('button', {
+    type: 'button',
+    class: 'primary start',
+    onclick: () => onStart(config),
+  });
 
   function addPlayer(rawName) {
     const name = rawName.trim();
@@ -62,7 +62,7 @@ export function createSetupView({ initialConfig, knownNames, onStart }) {
   function renderPlayers() {
     const unusedNames = knownNames.filter((name) => !config.players.includes(name));
     setChildren(playerSection, [
-      h('h2', {}, 'Players'),
+      h('h2', {}, withIcon('👥', 'Players')),
       h(
         'ol',
         { class: 'player-list' },
@@ -93,9 +93,18 @@ export function createSetupView({ initialConfig, knownNames, onStart }) {
           ),
         ),
       config.players.length > 1 &&
-        h('button', { type: 'button', onclick: shufflePlayers }, 'Shuffle order'),
+        h(
+          'button',
+          { type: 'button', onclick: shufflePlayers },
+          withIcon('🎲', 'Shuffle order'),
+        ),
     ]);
-    startButton.disabled = config.players.length === 0;
+    const hasPlayers = config.players.length > 0;
+    startButton.disabled = !hasPlayers;
+    setChildren(
+      startButton,
+      hasPlayers ? withIcon('▶️', 'Start game') : ['Add a player to start'],
+    );
   }
 
   function selectGame(gameId) {
@@ -109,21 +118,27 @@ export function createSetupView({ initialConfig, knownNames, onStart }) {
     const gameField = {
       key: 'gameId',
       label: 'Game',
-      choices: GAMES.map(({ id, name }) => ({ value: id, label: name })),
+      choices: GAMES.map(({ id, icon, name }) => ({
+        value: id,
+        label: withIcon(icon, name),
+      })),
     };
     ruleSection.replaceChildren(
-      h('h2', {}, 'Rules'),
-      choiceField(gameField, config.gameId, selectGame),
+      choiceField(gameField, config.gameId, selectGame, 'games'),
       h('p', { class: 'note' }, game.description),
       ...game.fields.map((field) =>
         choiceField(field, config.options[field.key], (value) => {
           config.options[field.key] = value;
         }),
       ),
-      ...MATCH_FIELDS.map((field) =>
-        choiceField(field, config[field.key], (value) => {
-          config[field.key] = value;
-        }),
+      h(
+        'div',
+        { class: 'match-fields' },
+        MATCH_FIELDS.map((field) =>
+          choiceField(field, config[field.key], (value) => {
+            config[field.key] = value;
+          }),
+        ),
       ),
     );
   }
@@ -134,7 +149,8 @@ export function createSetupView({ initialConfig, knownNames, onStart }) {
     'main',
     { class: 'setup' },
     createHeader(),
-    h('div', { class: 'setup-columns' }, playerSection, ruleSection),
+    playerSection,
+    ruleSection,
     startButton,
   );
 }
@@ -159,10 +175,10 @@ function playerForm(addPlayer, isFull) {
   );
 }
 
-function choiceField({ key, label, choices }, selected, onSelect) {
+function choiceField({ key, label, choices }, selected, onSelect, className = '') {
   return h(
     'fieldset',
-    {},
+    { class: className },
     h('legend', {}, label),
     h(
       'div',

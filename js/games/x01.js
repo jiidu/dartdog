@@ -3,6 +3,7 @@ import { canFinishWith, findCheckout } from './checkout.js';
 
 export const x01 = {
   id: 'x01',
+  icon: '🎯',
   name: 'X01',
   description: 'Count down to exactly zero.',
   statLabel: 'Avg',
@@ -62,6 +63,15 @@ export const x01 = {
 
   mainFigure(state) {
     return `${state.score}`;
+  },
+
+  visitCall(before, after) {
+    return before.score === after.score ? 'No score' : `${before.score - after.score}`;
+  },
+
+  needCall(state, options, darts) {
+    const canFinish = state.isIn && findCheckout(state.score, darts, options.outRule);
+    return canFinish ? `you need ${state.score}` : '';
   },
 
   hint(state, options, dartsLeft) {

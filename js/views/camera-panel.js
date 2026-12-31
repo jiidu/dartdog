@@ -8,7 +8,7 @@ import {
 import { Camera } from '../vision/camera.js';
 import { DartTracker } from '../vision/tracker.js';
 import { drawOverlay } from './camera-overlay.js';
-import { h } from './dom.js';
+import { h, withIcon } from './dom.js';
 
 const FRAME_INTERVAL_MS = 100;
 /** A camera needs a moment to adjust its exposure, so the board is searched several times. */
@@ -39,8 +39,9 @@ const ERROR_TEXT = {
   NotReadableError: 'Another program is using the camera.',
 };
 
-/** Camera scoring: start, calibration and watching. Reports via onDart(hit) and onTakeout(). */
-export function createCameraPanel({ onDart, onTakeout }) {
+/** Camera scoring: start, calibration and watching. Reports via onDart(hit), onTakeout()
+ * and onBlocked(), when something stays in front of the board. */
+export function createCameraPanel({ onDart, onTakeout, onBlocked }) {
   const video = h('video', { muted: true, playsinline: true });
   // The attribute alone does not mute a video that is created from a script.
   video.muted = true;
@@ -59,7 +60,7 @@ export function createCameraPanel({ onDart, onTakeout }) {
     'aria-label': 'Camera',
     onchange: () => start(deviceSelect.value),
   });
-  const startButton = button('Start camera', () => start());
+  const startButton = button(withIcon('📷', 'Start camera'), () => start());
   const stopButton = button('Turn off', stop);
   const calibrateButton = button('Align board', calibrate);
   const searchButton = button('Find board', calibrate);
@@ -191,7 +192,11 @@ export function createCameraPanel({ onDart, onTakeout }) {
   }
 
   function processFrame() {
+    const previousStatus = tracker.status;
     const event = tracker.process(camera.grabGray());
+    if (tracker.status === 'blocked' && previousStatus !== 'blocked') {
+      onBlocked();
+    }
     if (event?.type === 'dart') {
       tips.push(event.tip);
       onDart(event.hit);

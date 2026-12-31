@@ -116,6 +116,7 @@ function startVisit(state, player, firstDart) {
     firstDart,
     hits: [],
     isBust: false,
+    isWin: false,
     before: structuredClone(state.players[player].game),
   };
 }
@@ -131,6 +132,7 @@ function applyDart(state, hit, dartsSoFar) {
   const outcome = state.game.throwDart(player.game, opponents, hit, state.config.options);
   state.visit.hits.push(hit);
 
+  state.visit.isWin = outcome === 'win';
   if (outcome === 'bust') {
     player.game = structuredClone(state.visit.before);
     state.visit.isBust = true;

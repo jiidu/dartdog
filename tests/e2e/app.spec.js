@@ -66,7 +66,7 @@ for (const game of ['X01', 'Cricket', 'Around the clock']) {
       await page.getByLabel('Player name').fill(name);
       await press(page, 'Add');
     }
-    await page.getByLabel(game, { exact: true }).check();
+    await page.getByRole('radio', { name: game, exact: true }).check();
     await expect(page.locator('#app')).not.toContainText('false');
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
@@ -87,12 +87,32 @@ for (const game of ['X01', 'Cricket', 'Around the clock']) {
   });
 }
 
+test('results are spoken unless the sound is off', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.spoken = [];
+    window.speechSynthesis.speak = (utterance) => window.spoken.push(utterance.text);
+  });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/');
+  await page.screenshot({ path: 'test-results/setup-desktop.png' });
+  await startGame(page, 'Matti', 'Liisa');
+  await press(page, '3x');
+  for (const number of ['20', '5', '1']) {
+    await press(page, number);
+  }
+  await press(page, 'Sound on');
+  await press(page, 'End turn');
+  await press(page, 'Sound off');
+  await press(page, 'End turn');
+  expect(await page.evaluate(() => window.spoken)).toEqual(['66', 'No score']);
+});
+
 test('a checkout is suggested and follows the darts', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   await page.goto('/');
   await page.getByLabel('Player name').fill('Matti');
   await press(page, 'Add');
-  await page.getByLabel('170', { exact: true }).check();
+  await page.getByRole('radio', { name: '170', exact: true }).check();
   await press(page, 'Start game');
   const hint = page.locator('.hint');
   await expect(hint).toHaveText('Checkout T20 T20 Bull');
@@ -111,7 +131,7 @@ test('the winner is announced', async ({ page }) => {
   await page.goto('/');
   await page.getByLabel('Player name').fill('Matti');
   await press(page, 'Add');
-  await page.getByLabel('101', { exact: true }).check();
+  await page.getByRole('radio', { name: '101', exact: true }).check();
   await press(page, 'Start game');
   await press(page, '3x');
   await press(page, '17');
