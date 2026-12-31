@@ -190,7 +190,7 @@ directions, and some almost hang.
 #### Timeline
 
 What was changed, in order, and what it did. More than **4,600 darts** have been simulated, 197 of them
-photorealistic, and 529 darts in real photos have been tried. The steps use different darts, so compare only the
+photorealistic, and 580 darts in real photos have been tried. The steps use different darts, so compare only the
 numbers of the same row.
 
 | Version         | Change                                                                                                                                                                 | Darts              | Before | After |
@@ -204,15 +204,16 @@ numbers of the same row.
 |                 | The same change with photos that were not used for tuning                                                                                                              | 75 real photos     | 53%    | 72%   |
 |                 | The same change with photorealistic pictures                                                                                                                           | 75 photorealistic  | 84%    | 87%   |
 |                 | The same change with drawn pictures                                                                                                                                    | 467 drawn          | 89%    | 89%   |
-| **0.1.2-alpha** | Learned from real photos: the tail is usually higher than the point, a dart cannot look longer than it is, and the piece with the most change on the board is the dart | 169 real, new days | 44%    | 69%   |
-|                 | Of the same darts, wrong without asking                                                                                                                                | 169 real, new days | 36%    | 12%   |
+| **0.1.2-alpha** | Learned from real photos: the tail is usually higher than the point, a dart cannot look longer than it is, and the piece with the most change on the board is the dart | 207 real, new days | 43%    | 72%   |
+|                 | Of the same darts, wrong without asking                                                                                                                                | 207 real, new days | 40%    | 14%   |
 |                 | The same change with photorealistic pictures                                                                                                                           | 197 photorealistic | 91%    | 92%   |
 |                 | The same change with drawn pictures, where the darts are straighter than in reality                                                                                    | 467 drawn          | 89%    | 87%   |
+|                 | The same change with another camera nearly straight in front, which is not advised                                                                                     | 51 real, other set | 31%    | 35%   |
 | _Being tested_  | A model of the whole dart gives the probability of every place of the point                                                                                            | 467 drawn          | 89%    | 92%   |
 | _Being tested_  | The same model with the shadow as a second measurement: it starts where the point is                                                                                   | 75 photorealistic  | 84%    | 88%   |
 
-The 169 real darts are from days that were kept apart and not looked at while improving, and the result
-includes 11 darts that were not noticed at all. Real photos are still clearly harder than simulated ones,
+The 207 real darts are from days that were kept apart while improving, except that ten darts that were not
+noticed at all were used to find out why. One of the 207 is still not noticed. Real photos are still clearly harder than simulated ones,
 and that is the next thing to improve.
 
 What the simulations taught:
@@ -227,6 +228,7 @@ What the simulations taught:
 | **Leaning darts**   | In real photos the darts point where the camera angle does not suggest                                  | Reads the direction from the dart itself: the flight is wide and the point is thin        |
 | **Tail up**         | In the real photos of every day the tail was higher than the point, because a dart comes down in an arc | Expects the tail about 2 mm higher for each centimetre out of the board                   |
 | **Moved rim**       | When the camera moves a little, the rim of the board may change more than a small dart does             | Chooses the piece with the most change on the playing area                                |
+| **Dart in pieces**  | Over fields of its own colour a small dart shows only in pieces, and each was too small                 | Counts the pieces near each other as one dart                                             |
 | **Lost flight**     | A dart that suddenly looks shorter seems to have fallen out                                             | Watches only the part nearest to the point                                                |
 
 The version with the steady picture, the bumped camera and the new line was compared with the one

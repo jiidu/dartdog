@@ -291,6 +291,24 @@ test('a larger but weaker change at the rim is not taken for the dart', () => {
   assert.equal(hitLabel(pointToHit(project(mapping.frameToBoard, tip))), 'T20');
 });
 
+test('a dart that shows only in pieces is large enough, but scattered noise is not', () => {
+  const tracker = readyTracker();
+  const half = Math.ceil(tracker.minDart * 0.5);
+  const pieceAt = (x, y, size = half) =>
+    Array.from({ length: size }, (_, index) => ({ x: x + (index % 10), y }));
+  assert.equal(tracker.isLargeEnough([pieceAt(400, 200)]), false);
+  assert.equal(
+    tracker.isLargeEnough([pieceAt(400, 200), pieceAt(420, 210), pieceAt(440, 220)]),
+    true,
+  );
+  assert.equal(
+    tracker.isLargeEnough([pieceAt(400, 60), pieceAt(300, 400), pieceAt(600, 400)]),
+    false,
+  );
+  const specks = Array.from({ length: 40 }, (_, index) => pieceAt(400 + index, 200, 10));
+  assert.equal(tracker.isLargeEnough(specks), false);
+});
+
 test('accuracy over the whole board', () => {
   const tracker = readyTracker();
   const misses = [];
