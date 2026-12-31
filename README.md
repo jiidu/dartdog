@@ -1,59 +1,84 @@
+<div align="center">
+  <img src="icons/logo.svg" width="140" alt="DartDog logo: an orange Icelandic sheepdog inside the double ring of a dartboard" />
+
 # DartDog
 
-A darts scoreboard that runs in the browser. Enter darts with buttons, by clicking a picture of the
-board, or let a camera watch the board and keep score.
+**You throw, the dog keeps score.**
 
-Everything is local: there is no server-side code, account or tracking. Camera pictures are
-processed in the browser and never saved or sent. The current match, player names and camera
-calibration are kept in the browser's local storage.
+A simple darts scoreboard for phones, tablets and computers.<br />
+Tap in your darts, or let a camera watch the board.
 
-## Running
+`v0.1.0-alpha` · By JP Hakoluoto
 
-Requires Node.js.
+</div>
+
+<p align="center">
+  <img src="docs/setup.png" width="240" alt="Choosing the players and the game" />
+  <img src="docs/game.png" width="240" alt="A game of 501 with a checkout suggestion" />
+  <img src="docs/treble.png" width="240" alt="The numbers turn green when 3x is on" />
+</p>
+
+## ✨ Features
+
+- 🎯 **Three games:** X01, Cricket and Around the clock, with legs and sets for 1–8 players
+- 🧮 **Checkout suggestions:** for example `T15 D20`, updated after every dart
+- 📷 **Camera scoring:** finds the board by itself and scores the darts (experimental)
+- 🔊 **Sounds and a caller:** a thud for every dart, and the score read aloud
+- ↩️ **Easy corrections:** undo, or tap a dart to change it
+- 📱 **Works everywhere:** installs from the browser and works offline
+- 🔒 **Private:** no account and no tracking; players, games and camera pictures stay on your device
+
+## 🚀 Getting started
+
+Requires [Node.js](https://nodejs.org).
 
 ```
 npm install
 npm start
 ```
 
-Open <http://localhost:8080>. Browsers allow the camera only on `localhost` or over HTTPS.
+Open <http://localhost:8080>.
 
-## Installing on a phone, tablet or computer
+## 🎲 Games
 
-DartDog is a web app that can be installed from the browser and then works offline. It has to be
-published on an HTTPS address first: any static file host will do, because there is no build step.
+| Game                | Goal                                         | Options                                                                          |
+| ------------------- | -------------------------------------------- | -------------------------------------------------------------------------------- |
+| 🎯 X01              | Count down to exactly zero                   | 101, 170, 301, 501 or 701; straight or double in; straight, double or master out |
+| 🦗 Cricket          | Close 15–20 and the bull, and collect points | Standard or cut-throat                                                           |
+| 🕐 Around the clock | Hit 1–20 in order and finish on the bull     | Doubles and trebles can jump ahead                                               |
 
-- **Android, Windows, Linux (Chrome, Edge):** _Install app_ in the browser menu
-- **iPhone, iPad (Safari):** Share → _Add to Home Screen_
+Press **2x** or **3x** before the number for a double or a treble. The numbers turn blue or green, so
+you see what you are about to enter.
 
-Every device keeps its own matches and players.
+## 📷 Camera scoring
 
-## Games
+<p align="center">
+  <img src="docs/camera.png" width="560" alt="The board found automatically in a simulated camera picture" />
+</p>
 
-- **X01:** 101, 170, 301, 501 or 701, straight or double in, straight, double or master out,
-  checkout suggestions
-- **Cricket:** standard or cut-throat
-- **Around the clock:** optionally doubles and trebles jump ahead
+1. **Place the camera** firmly, 30–60 degrees to the side or above, with the whole board in view.
+   Straight from the front the flight hides the point.
+2. **Light the board evenly.** Strong shadows are the most common source of errors.
+3. **Start the camera.** DartDog looks for the red and green rings and draws the wires on the
+   picture. If they do not match, drag the four orange points, or press _Turn the 20_.
+4. **Press _Alignment done_** and keep the board empty until the status says _Ready_.
+5. **Throw.** After three darts pull them out; the next player starts when the board is empty.
 
-All games support 1–8 players, legs and sets.
+If fewer than three darts were seen, the rest are recorded as misses. One camera cannot see a point
+that is hidden behind another dart, so expect to correct some darts by hand. The detection has been
+tested with simulated pictures only, not yet with a real board.
 
-## Camera scoring (experimental)
+Browsers allow the camera only on `localhost` or over HTTPS.
 
-1. Fix the camera firmly so that the whole board is visible, about 30–60 degrees to the side or
-   above. Straight from the front the flight hides the point.
-2. Light the board evenly. Strong shadows are the most common source of errors.
-3. Start the camera and drag the four handles to the outer edge of the double ring, until the drawn
-   wires match the real ones.
-4. Keep the board empty until the status says it is ready, then throw. After three darts, pull them
-   out; the next player's turn starts counting once the board is empty.
+## 📱 Installing the app
 
-If fewer than three darts were seen when the board is emptied, the rest are recorded as misses. Tap
-a dart on the scoreboard to correct it.
+DartDog has to be published on an HTTPS address first. Any static file host will do, because there is
+no build step. Then open the address and:
 
-The detection compares pictures before and after each dart, without machine learning. One camera
-cannot see a point hidden behind another dart, so expect to correct some darts by hand.
+- **Android, Windows, Linux (Chrome, Edge):** choose _Install app_ in the browser menu
+- **iPhone, iPad (Safari):** choose Share → _Add to Home Screen_
 
-## Development
+## 🛠️ Development
 
 The current version is an alpha. Raise the version in `package.json` and `js/version.js` for every
 release: 0.1.0-alpha, 0.1.1-alpha and so on.
