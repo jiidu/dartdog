@@ -18,17 +18,18 @@ Tap in your darts, or let a camera watch the board.
   <img src="docs/treble.png" width="240" alt="The numbers turn green when 3x is on" />
 </p>
 
-## ✨ Features
+## Features
 
-- 🎯 **Three games:** X01, Cricket and Around the clock, with legs and sets for 1–8 players
-- 🧮 **Checkout suggestions:** for example `T15 D20`, updated after every dart
-- 📷 **Camera scoring:** finds the board by itself and scores the darts (experimental)
-- 🔊 **Sounds and a caller:** a thud for every dart, and the score read aloud
-- ↩️ **Easy corrections:** undo, or tap a dart to change it
-- 📱 **Works everywhere:** installs from the browser and works offline
-- 🔒 **Private:** no account and no tracking; players, games and camera pictures stay on your device
+- **Three games:** X01, Cricket and Around the clock, with legs and sets for 1–8 players
+- **Checkout suggestions:** for example `T15 D20`, updated after every dart
+- **Camera scoring:** finds the board by itself and scores the darts (experimental)
+- **Asks when unsure:** if a dart is next to a wire, the camera offers the likely scores to choose from
+- **A caller for the camera:** every dart it sees is read aloud, and so is the score
+- **Easy corrections:** undo, or tap a dart to change it
+- **Works everywhere:** installs from the browser and works offline
+- **Private:** no account and no tracking; players, games and camera pictures stay on your device
 
-## 🚀 Getting started
+## Getting started
 
 Requires [Node.js](https://nodejs.org).
 
@@ -39,38 +40,73 @@ npm start
 
 Open <http://localhost:8080>.
 
-## 🎲 Games
+## Games
 
-| Game                | Goal                                         | Options                                                                          |
-| ------------------- | -------------------------------------------- | -------------------------------------------------------------------------------- |
-| 🎯 X01              | Count down to exactly zero                   | 101, 170, 301, 501 or 701; straight or double in; straight, double or master out |
-| 🦗 Cricket          | Close 15–20 and the bull, and collect points | Standard or cut-throat                                                           |
-| 🕐 Around the clock | Hit 1–20 in order and finish on the bull     | Doubles and trebles can jump ahead                                               |
+| Game             | Goal                                         | Options                                                                          |
+| ---------------- | -------------------------------------------- | -------------------------------------------------------------------------------- |
+| X01              | Count down to exactly zero                   | 101, 170, 301, 501 or 701; straight or double in; straight, double or master out |
+| Cricket          | Close 15–20 and the bull, and collect points | Standard or cut-throat                                                           |
+| Around the clock | Hit 1–20 in order and finish on the bull     | Doubles and trebles can jump ahead                                               |
 
 Press **2x** or **3x** before the number for a double or a treble. The numbers turn blue or green, so
 you see what you are about to enter.
 
-## 📷 Camera scoring
+## Camera scoring
 
 <p align="center">
   <img src="docs/camera.png" width="560" alt="The board found automatically in a simulated camera picture" />
 </p>
 
-1. **Place the camera** firmly, 30–60 degrees to the side or above, with the whole board in view.
-   Straight from the front the flight hides the point.
-2. **Light the board evenly.** Strong shadows are the most common source of errors.
+1. **Place the camera** firmly, for example a phone or tablet in a stand, 30–70 degrees to the side
+   or above, with the whole board in view and as large as possible. Straight from the front the
+   flight hides the point.
+2. **Light the board** so that its colours show clearly.
 3. **Start the camera.** DartDog looks for the red and green rings and draws the wires on the
    picture. If they do not match, drag the four orange points, or press _Turn the 20_.
 4. **Press _Alignment done_** and keep the board empty until the status says _Ready_.
 5. **Throw.** After three darts pull them out; the next player starts when the board is empty.
 
-If fewer than three darts were seen, the rest are recorded as misses. One camera cannot see a point
-that is hidden behind another dart, so expect to correct some darts by hand. The detection has been
-tested with simulated pictures only, not yet with a real board.
+The game never stops for the camera:
+
+- **Unclear dart:** the best guess is scored, and DartDog asks, for example, _T20, 20 or Other_.
+- **Bounced off or not seen:** the visit is filled with misses when the darts are pulled out, and
+  DartDog asks if that was right.
+- **Fell out of the board:** the dart becomes a miss, and one tap gives the score back.
+- **Lost flight:** the dart keeps its score, and a dart without a flight is recognised too.
+
+### How the recognition works
+
+Everything runs on your device in plain JavaScript, without a trained model or a server.
+
+1. **Finding the board:** the red and green rings give its outline and the bull its perspective. Pieces
+   that do not look like a ring are left out, so a red wall or bricks do not confuse it.
+2. **Seeing a change:** several frames are averaged and compared with the board before the throw. The
+   limit follows the noise of the camera, and shadows are told apart from darts.
+3. **Finding the point:** the angle of the camera tells which way a dart must point in the picture. The
+   axis of the dart is fitted without the flight and followed to the board.
+4. **Knowing when it is unsure:** the possible error of the point is projected on the board. If it
+   reaches another score, DartDog asks.
+
+### How well it works
+
+**These results are from simulated pictures. It has not been tested with a real board yet.** The
+simulation draws a board in 3D with darts of random length, thickness and colours, and adds noise,
+shadows, coloured walls and different lights.
+
+| 660 darts, camera to the side or above                  | Result     |
+| ------------------------------------------------------- | ---------- |
+| Right at once                                           | 92 %       |
+| Asked for confirmation                                  | 34 %       |
+| Wrong without asking                                    | 1 dart     |
+| Typical error of the point (median in each scene)       | 0.6–2.2 mm |
+| Straight from the front, not advised (60 further darts) | 53 % right |
+
+One camera cannot see a point that is hidden behind another dart, so some corrections by hand are
+still to be expected.
 
 Browsers allow the camera only on `localhost` or over HTTPS.
 
-## 📱 Installing the app
+## Installing the app
 
 DartDog has to be published on an HTTPS address first. Any static file host will do, because there is
 no build step. Then open the address and:
@@ -78,7 +114,7 @@ no build step. Then open the address and:
 - **Android, Windows, Linux (Chrome, Edge):** choose _Install app_ in the browser menu
 - **iPhone, iPad (Safari):** choose Share → _Add to Home Screen_
 
-## 🛠️ Development
+## Development
 
 The current version is an alpha. Raise the version in `package.json` and `js/version.js` for every
 release: 0.1.0-alpha, 0.1.1-alpha and so on.
