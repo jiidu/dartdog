@@ -2,7 +2,7 @@
 import { BULL, hitLabel } from '../board.js';
 import { findCheckout } from '../games/checkout.js';
 import { clock } from '../games/clock.js';
-import { GAMES } from '../games/index.js';
+import { GAMES, gameTitle } from '../games/index.js';
 import { x01 as x01Game } from '../games/x01.js';
 import { DARTS_PER_VISIT, averagePerVisit, replay } from '../match.js';
 
@@ -18,16 +18,31 @@ export function playerNames(history) {
   return [...new Set(latestFirst.flatMap((match) => match.config.players))];
 }
 
-/** One entry for each game that the player has played, in the order of the game list. */
+/**
+ * One entry for each game that the player has played, in the order of the game list. A game with
+ * one target only has an entry for each target.
+ */
 export function playerStats(history, name) {
-  return GAMES.map((game) => gameStats(game, history, name)).filter(
-    (stats) => stats.matches.length > 0,
-  );
+  return GAMES.flatMap((game) => {
+    const matches = history.filter(
+      ({ config }) => config.gameId === game.id && config.players.includes(name),
+    );
+    const titleOf = ({ config }) => gameTitle(game, config.options);
+    return [...new Set(matches.map(titleOf))].map((title) =>
+      gameStats(
+        game,
+        title,
+        matches.filter((match) => titleOf(match) === title),
+        name,
+      ),
+    );
+  }).filter((stats) => stats.matches.length > 0);
 }
 
-function gameStats(game, history, name) {
+function gameStats(game, title, matches, name) {
   const stats = {
     game,
+    title,
     matches: [],
     played: 0,
     won: 0,
@@ -36,12 +51,7 @@ function gameStats(game, history, name) {
     /** Tries and hits for each number or double that the game told the player to aim for. */
     targets: new Map(),
   };
-  for (const match of history) {
-    const index = match.config.players.indexOf(name);
-    if (match.config.gameId === game.id && index !== -1) {
-      addMatch(stats, match, index);
-    }
-  }
+  matches.forEach((match) => addMatch(stats, match, match.config.players.indexOf(name)));
   stats.average = weightedAverage(stats.matches);
   stats.matches.forEach((match, index) => {
     const first = Math.max(0, index + 1 - TREND_MATCHES);
@@ -97,6 +107,8 @@ const TARGET_OF = {
       : null,
   cricket: () => null,
   clock: (state) => clock.mainFigure(state),
+  /** There the hits are the result itself. */
+  practice: () => null,
 };
 
 /** Any part of the sector is enough in Around the clock, but a finish needs its double. */
@@ -104,6 +116,7 @@ const LANDED_ON = {
   x01: hitLabel,
   cricket: hitLabel,
   clock: ({ sector }) => (sector === BULL ? 'Bull' : `${sector}`),
+  practice: hitLabel,
 };
 
 function addTargets(stats, visit, options) {

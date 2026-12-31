@@ -30,6 +30,9 @@ Tap in your darts, or let a camera watch the board.
   with export to a spreadsheet
 - **Asks when unsure:** if a dart is next to a wire, the camera offers the likely scores to choose from
 - **A caller for the camera:** every dart it sees is read aloud, and so is the score
+- **Target practice:** throw at one target, such as T20, and follow your hit rate for each target
+- **Names for the great turns:** 180, Shanghai, Bed and Breakfast, Big Fish and others are shown when you
+  throw them, and so is every personal best
 - **Felt and heard:** a small tick and vibration confirm every tap; both can be turned off in _Settings_
 - **Easy corrections:** undo, or tap a dart to change it
 - **Works everywhere:** installs from the browser and works offline
@@ -48,11 +51,12 @@ Open <http://localhost:8080>.
 
 ## Games
 
-| Game             | Goal                                         | Options                                                                          |
-| ---------------- | -------------------------------------------- | -------------------------------------------------------------------------------- |
-| X01              | Count down to exactly zero                   | 101, 170, 301, 501 or 701; straight or double in; straight, double or master out |
-| Cricket          | Close 15–20 and the bull, and collect points | Standard or cut-throat                                                           |
-| Around the clock | Hit 1–20 in order and finish on the bull     | Doubles and trebles can jump ahead                                               |
+| Game             | Goal                                          | Options                                                                          |
+| ---------------- | --------------------------------------------- | -------------------------------------------------------------------------------- |
+| X01              | Count down to exactly zero                    | 101, 170, 301, 501 or 701; straight or double in; straight, double or master out |
+| Cricket          | Close 15–20 and the bull, and collect points  | Standard or cut-throat                                                           |
+| Around the clock | Hit 1–20 in order and finish on the bull      | Doubles and trebles can jump ahead                                               |
+| Target practice  | Throw at one target only and follow your hits | Any number, double, treble or bull; no limit, or until 10, 25 or 50 hits         |
 
 Press **2x** or **3x** before the number for a double or a treble. The numbers turn blue or green, so
 you see what you are about to enter.

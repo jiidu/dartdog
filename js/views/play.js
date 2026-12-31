@@ -16,8 +16,10 @@ import {
   replay,
   undoDart,
 } from '../match.js';
+import { nicknameOfLastVisit } from '../nicknames.js';
 import { playHit, playMiss, playNotRecognised, say } from '../sound.js';
 import { keepScreenOn } from '../wake-lock.js';
+import { createCelebration } from './celebration.js';
 import { createCameraPanel } from './camera-panel.js';
 import { h, setChildren } from './dom.js';
 import { createFeedbackSettings } from './feedback-settings.js';
@@ -25,13 +27,14 @@ import { createHeader } from './header.js';
 import { createBoardInput, createNumberPad } from './score-input.js';
 import { renderScoreboard } from './scoreboard.js';
 
-export function createPlayView({ initialMatch, onChange, onRematch, onExit }) {
+export function createPlayView({ initialMatch, records, onChange, onRematch, onExit }) {
   let match = initialMatch;
   let correctedDart = null;
   let questions = [];
   /** Indexes in the match of the darts that the camera sees in the board, in its own order. */
   let seenDarts = [];
 
+  const celebration = createCelebration();
   const summary = h('div', { class: 'summary' });
   const camera = createCameraPanel({
     onDart(hit, options) {
@@ -91,7 +94,9 @@ export function createPlayView({ initialMatch, onChange, onRematch, onExit }) {
     const call = question
       ? `${question.options.map(dartCall).join(', or ')}?`
       : dartCall(hit);
-    say(isVisitOver ? `${call}. ${visitCall(state)}` : call);
+    const nickname = isVisitOver && !question ? nicknameOfLastVisit(state) : null;
+    const parts = [call, isVisitOver && visitCall(state), nickname?.name];
+    say(parts.filter(Boolean).join('. '));
   }
 
   const undoButton = actionButton('Undo', () => enter(undoDart(match)));
@@ -130,10 +135,17 @@ export function createPlayView({ initialMatch, onChange, onRematch, onExit }) {
   }
 
   function update(nextMatch) {
+    const hasDartsLeft = replay(nextMatch).visit.hits.length > 0;
+    const isUndone = nextMatch.darts.length < match.darts.length;
     match = nextMatch;
     correctedDart = null;
     onChange(match);
     render();
+    if (hasDartsLeft || isUndone) {
+      celebration.clear();
+    } else {
+      celebration.show(nicknameOfLastVisit(replay(match)), records.brokenBy(match));
+    }
   }
 
   function selectForCorrection(index) {
@@ -167,6 +179,7 @@ export function createPlayView({ initialMatch, onChange, onRematch, onExit }) {
       'main',
       { class: 'play' },
       createHeader(exitButton),
+      celebration.element,
       summary,
       h(
         'div',
@@ -185,6 +198,7 @@ export function createPlayView({ initialMatch, onChange, onRematch, onExit }) {
     ),
     destroy() {
       camera.stop();
+      celebration.clear();
       letScreenSleep();
     },
   };
