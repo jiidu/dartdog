@@ -4,12 +4,12 @@ import { canFinishWith, findCheckout } from './checkout.js';
 export const x01 = {
   id: 'x01',
   name: 'X01',
-  description: 'Vähennä pisteet tasan nollaan.',
-  statLabel: 'Keskiarvo',
+  description: 'Count down to exactly zero.',
+  statLabel: 'Avg',
   fields: [
     {
       key: 'startScore',
-      label: 'Aloituspisteet',
+      label: 'Starting score',
       defaultValue: 501,
       choices: [101, 170, 301, 501, 701].map((score) => ({
         value: score,
@@ -18,21 +18,21 @@ export const x01 = {
     },
     {
       key: 'inRule',
-      label: 'Aloitus',
+      label: 'In',
       defaultValue: 'straight',
       choices: [
-        { value: 'straight', label: 'Vapaa' },
-        { value: 'double', label: 'Tuplalla' },
+        { value: 'straight', label: 'Straight' },
+        { value: 'double', label: 'Double' },
       ],
     },
     {
       key: 'outRule',
-      label: 'Lopetus',
+      label: 'Out',
       defaultValue: 'double',
       choices: [
-        { value: 'straight', label: 'Vapaa' },
-        { value: 'double', label: 'Tuplalla' },
-        { value: 'master', label: 'Tuplalla tai triplalla' },
+        { value: 'straight', label: 'Straight' },
+        { value: 'double', label: 'Double' },
+        { value: 'master', label: 'Master' },
       ],
     },
   ],
@@ -66,9 +66,9 @@ export const x01 = {
 
   hint(state, options, dartsLeft) {
     if (!state.isIn) {
-      return 'Aloita tuplalla';
+      return 'Start with a double';
     }
     const route = findCheckout(state.score, dartsLeft, options.outRule);
-    return route ? `Lopetus: ${route.map(hitLabel).join(' – ')}` : '';
+    return route ? `Checkout ${route.map(hitLabel).join(' ')}` : '';
   },
 };

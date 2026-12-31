@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- The double ring of a dartboard: twenty segments, every other one yellow. -->
+  <g fill="none" stroke-width="5">
+    <circle cx="50" cy="50" r="46" stroke="#34332f" />
+    <circle cx="50" cy="50" r="46" stroke="#f6c70e" pathLength="20" stroke-dasharray="1 1" transform="rotate(-99 50 50)" />
+  </g>
+  <!-- The mascot, an orange Icelandic sheepdog: thick ruff, small upright ears, white blaze. -->
+  <g stroke-linejoin="round">
+    <path d="M29 43L25 22L44 32Z M71 43L75 22L56 32Z" fill="#c9661a" stroke="#c9661a" stroke-width="4" />
+    <path d="M31 36L29 27L38 32Z M69 36L71 27L62 32Z" fill="#7d3d12" stroke="#7d3d12" stroke-width="2" />
+    <path d="M50 29C62 29 71 35 74 44L82 50L78 53L84 61L78 62L81 71L73 71L73 79L65 78L62 86L55 83L50 89L45 83L38 86L35 78L27 79L27 71L19 71L22 62L16 61L22 53L18 50L26 44C29 35 38 29 50 29Z" fill="#c9661a" stroke="#c9661a" stroke-width="2" />
+    <path d="M50 31C63 31 71 40 72 51C73 64 63 77 50 78C37 77 27 64 28 51C29 40 37 31 50 31Z" fill="#e8872f" />
+    <path d="M50 32C51.5 40 53 47 56 53C63 56 65 62 63 68C61 74 56 78 50 78C44 78 39 74 37 68C35 62 37 56 44 53C47 47 48.5 40 50 32Z" fill="#fff" />
+    <path d="M36 77L41 78L50 80L59 78L64 77L61 84L55 81.5L50 87.5L45 81.5L39 84Z" fill="#fff" />
+  </g>
+  <g fill="#161616">
+    <circle cx="38" cy="50" r="3" />
+    <circle cx="62" cy="50" r="3" />
+    <path d="M43.5 58Q50 54.5 56.5 58Q56 64 50 66Q44 64 43.5 58Z" />
+  </g>
+  <path d="M50 65V69Q46.5 73.5 42.5 71M50 69Q53.5 73.5 57.5 71" fill="none" stroke="#161616" stroke-width="1.8" stroke-linecap="round" />
+</svg>

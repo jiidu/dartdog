@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { polarToPoint } from '../../js/board.js';
+import { VERSION } from '../../js/version.js';
 import { CALIBRATION_MARKS } from '../../js/vision/calibration.js';
 
 const score = (page, name) =>
@@ -9,10 +10,10 @@ const press = (page, name) => page.getByRole('button', { name, exact: true }).cl
 async function startGame(page, ...names) {
   await page.goto('/');
   for (const name of names) {
-    await page.getByLabel('Pelaajan nimi').fill(name);
-    await press(page, 'Lisää');
+    await page.getByLabel('Player name').fill(name);
+    await press(page, 'Add');
   }
-  await press(page, 'Aloita peli');
+  await press(page, 'Start game');
 }
 
 test('scoring by hand, correction, undo and reload', async ({ page }) => {
@@ -20,22 +21,24 @@ test('scoring by hand, correction, undo and reload', async ({ page }) => {
   page.on('pageerror', (error) => errors.push(error.message));
   await startGame(page, 'Matti', 'Liisa');
 
-  await press(page, 'Tripla');
+  await expect(page.locator('.app-header')).toContainText(`v${VERSION} by jiidu`);
+  await press(page, '3x');
   await press(page, '20');
   await press(page, '5');
   await expect(score(page, 'Matti')).toHaveText('436');
   await press(page, 'Bull 50');
   await expect(score(page, 'Matti')).toHaveText('386');
-  await expect(page.getByText('Vuorossa Liisa')).toBeVisible();
+  await expect(page.getByText('Liisa to throw')).toBeVisible();
 
-  await press(page, 'Korjaa 5');
+  await press(page, 'Correct 5');
   await press(page, 'Minibull 25');
   await expect(score(page, 'Matti')).toHaveText('366');
 
-  await press(page, 'Tupla');
+  await press(page, '2x');
   await press(page, '13');
   await expect(score(page, 'Liisa')).toHaveText('475');
-  await press(page, 'Kumoa');
+  await page.screenshot({ path: 'test-results/desktop.png' });
+  await press(page, 'Undo');
   await expect(score(page, 'Liisa')).toHaveText('501');
 
   await page.reload();
@@ -45,7 +48,7 @@ test('scoring by hand, correction, undo and reload', async ({ page }) => {
 
 test('scoring from the board picture', async ({ page }) => {
   await startGame(page, 'Matti');
-  await page.getByText('Merkitse taulusta').click();
+  await page.getByText('Score on the board').click();
   const board = page.locator('.board');
   await board.scrollIntoViewIfNeeded();
   const box = await board.boundingBox();
@@ -54,23 +57,80 @@ test('scoring from the board picture', async ({ page }) => {
   await expect(score(page, 'Matti')).toHaveText('441');
 });
 
-test('all games start and fit a phone', async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 740 });
-  for (const game of ['X01', 'Cricket', 'Kello']) {
+for (const game of ['X01', 'Cricket', 'Around the clock']) {
+  test(`${game} fits a small phone without scrolling`, async ({ page }) => {
+    const screen = { width: 360, height: 640 };
+    await page.setViewportSize(screen);
     await page.goto('/');
-    await page.evaluate(() => localStorage.clear());
-    await page.reload();
-    await page.getByLabel('Pelaajan nimi').fill('Matti');
-    await press(page, 'Lisää');
+    for (const name of ['Matti', 'Liisa']) {
+      await page.getByLabel('Player name').fill(name);
+      await press(page, 'Add');
+    }
     await page.getByLabel(game, { exact: true }).check();
-    await press(page, 'Aloita peli');
-    await press(page, '1');
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - window.innerWidth,
-    );
-    await page.screenshot({ path: `test-results/phone-${game}.png`, fullPage: true });
-    expect(overflow).toBeLessThanOrEqual(0);
-  }
+    await expect(page.locator('#app')).not.toContainText('false');
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(screen.width);
+    await page.screenshot({ path: `test-results/setup-${game}.png`, fullPage: true });
+    await press(page, 'Start game');
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    for (const number of ['20', '1', '1']) {
+      await press(page, number);
+    }
+    await page.screenshot({ path: `test-results/phone-${game}.png` });
+    const width = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(width).toBeLessThanOrEqual(screen.width);
+    const bottom = await page
+      .getByRole('button', { name: 'Undo' })
+      .evaluate((button) => button.getBoundingClientRect().bottom + window.scrollY);
+    expect(bottom).toBeLessThanOrEqual(screen.height);
+  });
+}
+
+test('a checkout is suggested and follows the darts', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto('/');
+  await page.getByLabel('Player name').fill('Matti');
+  await press(page, 'Add');
+  await page.getByLabel('170', { exact: true }).check();
+  await press(page, 'Start game');
+  const hint = page.locator('.hint');
+  await expect(hint).toHaveText('Checkout T20 T20 Bull');
+  await page.screenshot({ path: 'test-results/checkout.png' });
+  await press(page, '3x');
+  await press(page, '20');
+  await expect(hint).toHaveText('Checkout T20 Bull');
+  await press(page, '5');
+  await expect(hint).toHaveText('');
+});
+
+test('the winner is announced', async ({ page }) => {
+  await page.goto('/');
+  await page.getByLabel('Player name').fill('Matti');
+  await press(page, 'Add');
+  await page.getByLabel('101', { exact: true }).check();
+  await press(page, 'Start game');
+  await press(page, '3x');
+  await press(page, '17');
+  await press(page, 'Bull 50');
+  await expect(page.getByText('Matti wins!')).toBeVisible();
+  await page.screenshot({ path: 'test-results/winner.png' });
+  await press(page, 'Play again');
+  await expect(score(page, 'Matti')).toHaveText('101');
+});
+
+test('works offline after the first visit', async ({ page, context, browserName }) => {
+  test.skip(
+    browserName !== 'chromium',
+    'Playwright supports service workers in Chromium',
+  );
+  await page.goto('/');
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await context.setOffline(true);
+  await page.reload();
+  await startGame(page, 'Matti');
+  await press(page, '20');
+  await expect(score(page, 'Matti')).toHaveText('481');
 });
 
 /** Board millimetres to a position in the simulated 1280 x 720 picture, seen at a slant. */
@@ -125,8 +185,8 @@ test('camera: calibrate, score three darts, take out, miss', async ({ page }) =>
   await page.addInitScript(installFakeCamera);
   await page.setViewportSize({ width: 1300, height: 1400 });
   await startGame(page, 'Matti', 'Liisa');
-  await press(page, 'Käynnistä kamera');
-  await expect(page.getByRole('button', { name: 'Kohdistus valmis' })).toBeVisible();
+  await press(page, 'Start camera');
+  await expect(page.getByRole('button', { name: 'Alignment done' })).toBeVisible();
   const overlay = page.locator('.overlay');
   await overlay.scrollIntoViewIfNeeded();
 
@@ -149,9 +209,9 @@ test('camera: calibrate, score three darts, take out, miss', async ({ page }) =>
     );
     await page.mouse.up();
   }
-  await press(page, 'Kohdistus valmis');
+  await press(page, 'Alignment done');
   const status = page.locator('.camera-status');
-  await expect(status).toContainText('Valmis');
+  await expect(status).toContainText('Ready');
 
   const setDarts = (darts) =>
     page.evaluate((scene) => {
@@ -167,14 +227,14 @@ test('camera: calibrate, score three darts, take out, miss', async ({ page }) =>
   await expect(score(page, 'Matti')).toHaveText('419');
   await setDarts([treble20, double11, single3]);
   await expect(score(page, 'Matti')).toHaveText('416');
-  await expect(status).toContainText('Irrota');
+  await expect(status).toContainText('Pull');
   await page.screenshot({ path: 'test-results/camera.png' });
 
   await setDarts([]);
-  await expect(status).toContainText('Valmis');
+  await expect(status).toContainText('Ready');
   await expect(score(page, 'Liisa')).toHaveText('501');
   await setDarts([single3]);
   await expect(score(page, 'Liisa')).toHaveText('498');
   await setDarts([]);
-  await expect(page.getByText('Vuorossa Matti')).toBeVisible();
+  await expect(page.getByText('Matti to throw')).toBeVisible();
 });

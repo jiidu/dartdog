@@ -129,6 +129,7 @@ test('checkout suggestions', () => {
     findCheckout(score, darts, 'double')?.map(hitLabel).join(' ') ?? null;
   assert.equal(route(170), 'T20 T20 Bull');
   assert.equal(route(100), 'T20 D20');
+  assert.equal(route(85), 'T15 D20');
   assert.equal(route(60), '20 D20');
   assert.equal(route(40), 'D20');
   assert.equal(route(169), null);

@@ -6,6 +6,12 @@ import { createSetupView, defaultConfig } from './views/setup.js';
 const MAX_KNOWN_NAMES = 20;
 const root = document.getElementById('app');
 
+function showView(element) {
+  root.replaceChildren(element);
+  // The start button is far down on a phone; without this the match would open scrolled down.
+  window.scrollTo(0, 0);
+}
+
 function showSetup() {
   save('match', null);
   const savedConfig = load('config');
@@ -14,7 +20,7 @@ function showSetup() {
     knownNames: loadKnownNames(),
     onStart: startMatch,
   });
-  root.replaceChildren(view);
+  showView(view);
 }
 
 function startMatch(config) {
@@ -39,7 +45,7 @@ function showMatch(initialMatch) {
       showSetup();
     },
   });
-  root.replaceChildren(view.element);
+  showView(view.element);
 }
 
 function loadKnownNames() {
@@ -52,4 +58,11 @@ if (isValidMatch(savedMatch)) {
   showMatch(savedMatch);
 } else {
   showSetup();
+}
+
+// Makes the app work offline. Missing on pages that are not served over HTTPS or from localhost.
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('service-worker.js').catch((error) => {
+    console.warn('The app will not work offline', error);
+  });
 }

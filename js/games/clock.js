@@ -4,17 +4,17 @@ const LAST_NUMBER = 20;
 
 export const clock = {
   id: 'clock',
-  name: 'Kello',
-  description: 'Osu järjestyksessä 1–20 ja lopuksi bulliin.',
-  statLabel: 'Eteneminen / vuoro',
+  name: 'Around the clock',
+  description: 'Hit 1–20 in order and finish on the bull.',
+  statLabel: 'Per turn',
   fields: [
     {
       key: 'multipliers',
-      label: 'Tupla ja tripla',
+      label: 'Doubles and trebles',
       defaultValue: 'single',
       choices: [
-        { value: 'single', label: 'Yksi askel' },
-        { value: 'jump', label: 'Hyppää 2 tai 3' },
+        { value: 'single', label: 'One step' },
+        { value: 'jump', label: 'Jump 2 or 3' },
       ],
     },
   ],
@@ -46,7 +46,7 @@ export const clock = {
   },
 
   hint(state) {
-    return `Tähtää: ${this.mainFigure(state)}`;
+    return `Aim for: ${this.mainFigure(state)}`;
   },
 };
 

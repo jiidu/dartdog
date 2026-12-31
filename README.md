@@ -1,7 +1,7 @@
-# Dartdog
+# DartDog
 
 A darts scoreboard that runs in the browser. Enter darts with buttons, by clicking a picture of the
-board, or let a camera watch the board and keep score. The user interface is in Finnish.
+board, or let a camera watch the board and keep score.
 
 Everything is local: there is no server-side code, account or tracking. Camera pictures are
 processed in the browser and never saved or sent. The current match, player names and camera
@@ -17,6 +17,16 @@ npm start
 ```
 
 Open <http://localhost:8080>. Browsers allow the camera only on `localhost` or over HTTPS.
+
+## Installing on a phone, tablet or computer
+
+DartDog is a web app that can be installed from the browser and then works offline. It has to be
+published on an HTTPS address first: any static file host will do, because there is no build step.
+
+- **Android, Windows, Linux (Chrome, Edge):** _Install app_ in the browser menu
+- **iPhone, iPad (Safari):** Share → _Add to Home Screen_
+
+Every device keeps its own matches and players.
 
 ## Games
 
@@ -45,9 +55,12 @@ cannot see a point hidden behind another dart, so expect to correct some darts b
 
 ## Development
 
+The current version is an alpha. Raise the version in `package.json` and `js/version.js` for every
+release: 0.1.0-alpha, 0.1.1-alpha and so on.
+
 ```
 npm test                          # game rules and dart detection
-npx playwright install chromium   # once
+npx playwright install            # once
 npm run test:e2e                  # the app in a browser, with a simulated camera
 npm run format
 ```
@@ -55,3 +68,6 @@ npm run format
 - `js/match.js` replays a match from its list of darts; `js/games/` has the rules of each game
 - `js/vision/` detects darts and does not depend on the page, apart from `camera.js`
 - `js/views/` draws the page
+- `service-worker.js` keeps a copy of the files listed in it for offline use
+
+The Barlow Condensed font in `fonts/` is licensed under the SIL Open Font License.

@@ -1,0 +1,69 @@
+const CACHE = 'dartdog';
+
+/** Everything the app needs offline. A unit test checks that no file is missing. */
+const FILES = [
+  './',
+  'manifest.webmanifest',
+  'css/style.css',
+  'fonts/barlow-condensed-latin-500-normal.woff2',
+  'fonts/barlow-condensed-latin-700-normal.woff2',
+  'icons/icon-180.png',
+  'icons/icon-192.png',
+  'icons/icon-512.png',
+  'icons/logo.svg',
+  'js/board.js',
+  'js/games/checkout.js',
+  'js/games/clock.js',
+  'js/games/cricket.js',
+  'js/games/index.js',
+  'js/games/x01.js',
+  'js/main.js',
+  'js/match.js',
+  'js/storage.js',
+  'js/views/board-picture.js',
+  'js/views/camera-overlay.js',
+  'js/views/camera-panel.js',
+  'js/views/dom.js',
+  'js/views/play.js',
+  'js/views/score-input.js',
+  'js/views/scoreboard.js',
+  'js/views/setup.js',
+  'js/vision/calibration.js',
+  'js/vision/camera.js',
+  'js/vision/dart-shape.js',
+  'js/vision/homography.js',
+  'js/vision/image.js',
+  'js/vision/tracker.js',
+  'js/version.js',
+  'js/views/header.js',
+  'js/wake-lock.js',
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(FILES)));
+});
+
+/** The network comes first so that updates arrive at once; the copy is for being offline. */
+self.addEventListener('fetch', (event) => {
+  const isOwnFile = new URL(event.request.url).origin === self.location.origin;
+  if (event.request.method === 'GET' && isOwnFile) {
+    event.respondWith(fetchOrCached(event.request));
+  }
+});
+
+async function fetchOrCached(request) {
+  const cache = await caches.open(CACHE);
+  try {
+    const response = await fetch(request);
+    if (response.ok) {
+      await cache.put(request, response.clone());
+    }
+    return response;
+  } catch (error) {
+    const cached = await cache.match(request);
+    if (cached) {
+      return cached;
+    }
+    throw error;
+  }
+}
