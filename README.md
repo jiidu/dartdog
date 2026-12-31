@@ -8,7 +8,7 @@
 A free, open source darts scoreboard for phones, tablets and computers.<br />
 Tap in your darts, or let a camera watch the board.
 
-**[Play now](https://jiidu.github.io/dartdog/)** · `v0.1.0-alpha` · By JP Hakoluoto
+**[Play now](https://jiidu.github.io/dartdog/)** · `v0.1.1-alpha` · By JP Hakoluoto
 
 [![Tests](https://github.com/jiidu/dartdog/actions/workflows/test.yml/badge.svg)](https://github.com/jiidu/dartdog/actions/workflows/test.yml)
 [![License: GPLv3](https://img.shields.io/badge/license-GPLv3-f58a1f.svg)](LICENSE)
@@ -131,7 +131,7 @@ Everything runs on your device in plain JavaScript, without a trained model or a
 
 ### How well it works
 
-**These results are from simulated pictures. It has not been tested with a real board yet.** The
+**These results are from simulated pictures. Nobody has played with the camera on a real board yet.** The
 simulation draws a board in 3D with its wires and numbers, and darts of random length, thickness and
 colours. It adds noise, blur, lens distortion, shadows, coloured walls, different lights, and a camera
 that trembles or is bumped between the darts.
@@ -145,7 +145,8 @@ that trembles or is bumped between the darts.
 | Typical error of the point (median)                 | 0.9 mm |
 | Right when the camera is bumped before every dart   | 72–83% |
 
-The hardest darts are those with a black point in a black field, and those seen from a very steep
+A colourful poster right behind the board can hide it from the automatic search; mark the board by hand
+then. The hardest darts are those with a black point in a black field, and those seen from a very steep
 angle. One camera cannot see a point that is hidden behind another dart, so some corrections by hand are
 still to be expected.
 
@@ -177,17 +178,37 @@ shining metal, see-through flights and the grain of the board. The walls, lamps,
 barrels, shafts and flights all vary. These pictures are used only for testing, and they show faults
 that the drawn ones hide: the shadows of two lamps are the hardest case so far.
 
-#### Darts thrown and progress so far
+#### Real photos
 
-More than **4,500 darts** have been simulated, 75 of them photorealistic. This table is updated as the
-work goes on. The rows use different darts, so compare only the numbers of the same row.
+The [DeepDarts dataset](https://ieee-dataport.org/open-access/deepdarts-dataset) by McNally et al.
+([paper](https://arxiv.org/abs/2105.09880), CC BY 4.0) has real photos taken after every dart, with the
+right places marked. DartDog watches them in pairs, one before and one after the dart. They are taken
+7–28 degrees from the front, which is less than the 30–70 degrees that DartDog advises, so they
+are harder than a good setup. They showed at once what no simulation had: real darts lean in all
+directions, and some almost hang.
 
-| Step                                                     | Darts | Right before | Right after |
-| -------------------------------------------------------- | ----- | ------------ | ----------- |
-| Steady picture, bumped camera and a better line          | 180   | 56%          | 86%         |
-| The same version with new darts                          | 720   | –            | 85%         |
-| The same version with photorealistic pictures            | 75    | –            | 84%         |
-| A model of the whole dart (being tested, not yet in use) | 467   | 89%          | 92%         |
+#### Timeline
+
+What was changed, in order, and what it did. More than **4,600 darts** have been simulated, 141 of them
+photorealistic, and 133 real photos have been tried. The steps use different darts, so compare only the
+numbers of the same row.
+
+| Version         | Change                                                                                      | Darts             | Before | After |
+| --------------- | ------------------------------------------------------------------------------------------- | ----------------- | ------ | ----- |
+| 0.1.0-alpha     | First camera scoring: two pictures are compared, and the board is marked by hand            | –                 | –      | –     |
+| 0.1.0-alpha     | The board is found automatically from its red and green rings                               | –                 | –      | –     |
+| 0.1.0-alpha     | The point is found from the angle of the camera and the axis of the dart; asks when unsure  | –                 | –      | –     |
+| 0.1.0-alpha     | Trembling pictures are steadied, a bumped camera finds the board again, a more exact axis   | 180 drawn         | 56%    | 86%   |
+| 0.1.0-alpha     | The same version with new darts                                                             | 720 drawn         | –      | 85%   |
+| **0.1.1-alpha** | The whole dart is recognised: its wide flight tells the direction, even when the dart leans | 58 real photos    | 45%    | 81%   |
+|                 | The same change with photos that were not used for tuning                                   | 75 real photos    | 53%    | 72%   |
+|                 | The same change with photorealistic pictures                                                | 75 photorealistic | 84%    | 87%   |
+|                 | The same change with drawn pictures                                                         | 467 drawn         | 89%    | 89%   |
+| _Being tested_  | A model of the whole dart gives the probability of every place of the point                 | 467 drawn         | 89%    | 92%   |
+| _Being tested_  | The same model with the shadow as a second measurement: it starts where the point is        | 75 photorealistic | 84%    | 88%   |
+
+Real photos are still clearly harder than simulated ones: 13 of the 75 new ones were wrong without asking.
+That is the next thing to improve.
 
 What the simulations taught:
 
@@ -198,6 +219,7 @@ What the simulations taught:
 | **Thin point**      | A line through the whole dart follows the wide flight and misses the point sideways | Fits the line again to the middle of the barrel and the point                             |
 | **Shadows**         | The shadow starts at the point and continues in line with the dart                  | Leaves out what is only darker but has the same colour, when looking for a new dart       |
 | **Coloured walls**  | A red wall or bricks look like the rings                                            | Looks for small red and green pieces next to each other                                   |
+| **Leaning darts**   | In real photos the darts point where the camera angle does not suggest              | Reads the direction from the dart itself: the flight is wide and the point is thin        |
 | **Lost flight**     | A dart that suddenly looks shorter seems to have fallen out                         | Watches only the part nearest to the point                                                |
 
 The version with the steady picture, the bumped camera and the new line was compared with the one
@@ -252,7 +274,7 @@ npm run format
 
 **All test feedback and help with the development is welcome**, from a single wrong dart to new code.
 Results from real boards are the most valuable of all, because so far the camera has only been tested
-with simulated pictures.
+with simulated pictures and photos by others.
 
 - **Tried the camera?** [Open an issue](https://github.com/jiidu/dartdog/issues/new/choose) and tell what
   worked and what did not: the setup, the angle, the light and the darts. A picture helps a lot, but
