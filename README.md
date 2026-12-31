@@ -8,7 +8,7 @@
 A free, open source darts scoreboard for phones, tablets and computers.<br />
 Tap in your darts, or let a camera watch the board.
 
-`v0.1.0-alpha` · By JP Hakoluoto
+**[Play now](https://jiidu.github.io/dartdog/)** · `v0.1.0-alpha` · By JP Hakoluoto
 
 [![Tests](https://github.com/jiidu/dartdog/actions/workflows/test.yml/badge.svg)](https://github.com/jiidu/dartdog/actions/workflows/test.yml)
 [![License: GPLv3](https://img.shields.io/badge/license-GPLv3-f58a1f.svg)](LICENSE)
@@ -36,7 +36,7 @@ Tap in your darts, or let a camera watch the board.
 
 ## Getting started
 
-Requires [Node.js](https://nodejs.org).
+Play at **<https://jiidu.github.io/dartdog/>**, or run it on your own computer. That requires [Node.js](https://nodejs.org).
 
 ```
 npm install
@@ -126,8 +126,7 @@ Browsers allow the camera only on `localhost` or over HTTPS.
 
 ## Installing the app
 
-DartDog has to be published on an HTTPS address first. Any static file host will do, because there is
-no build step. Then open the address and:
+Open <https://jiidu.github.io/dartdog/> and:
 
 - **Android, Windows, Linux (Chrome, Edge):** choose _Install app_ in the browser menu
 - **iPhone, iPad (Safari):** choose Share → _Add to Home Screen_
