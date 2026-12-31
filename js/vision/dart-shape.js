@@ -1,5 +1,6 @@
 /** Finds the tip of a dart from the pixels that changed when it landed. */
 import { estimateDart, limitToBoard } from './camera-pose.js';
+import { likelyPositions } from './dart-model.js';
 import { project } from './homography.js';
 
 /** Typical length outside the board, and the part of it where the pixels are centred. */
@@ -73,6 +74,15 @@ const BLUR_PIXELS = 2.5;
 const CLEAR_ERROR = { along: 1.6, across: 0.9 };
 const ODD_LENGTH_ERROR = { along: 4, across: 1.5 };
 const HIDDEN_ERROR_MM = { along: 22, across: 2 };
+/** How much the place where the point is seen counts next to the model of the whole dart. */
+const SEEN_SHARE = 0.6;
+const SPREAD = [
+  { step: -1, weight: 0.27 },
+  { step: 0, weight: 0.46 },
+  { step: 1, weight: 0.27 },
+];
+const SIDE_ERROR_PIXELS = 0.8;
+const SMALLEST_WEIGHT = 0.001;
 /** A whole dart is seen about as long as expected; otherwise a part is hidden or extra. */
 const PLAUSIBLE_LENGTH = { min: 0.72, max: 1.5 };
 
@@ -80,7 +90,8 @@ const PLAUSIBLE_LENGTH = { min: 0.72, max: 1.5 };
  * `groups` are the separate changed areas, largest first. `evidence` has the difference that they
  * come from and its threshold.
  *
- * Returns { tip, alternatives }: the best guess and the other places where the tip may be.
+ * Returns { tip, alternatives, places }: the best guess and the other places where the tip may be.
+ * When the whole dart is seen, `places` has the likely ones as [{ x, y, weight }], else it is null.
  */
 export function findTip(groups, evidence, view) {
   const pixels = nearbyPieces(mainPieceFirst(groups, evidence, view), view);
@@ -105,6 +116,12 @@ export function findTip(groups, evidence, view) {
   const seenTip = likelyTip(axis, evidence, view);
   const refined = refineAxis(axis, seenTip, evidence, view);
   const tip = pointOn(refined, along(refined, seenTip));
+  const places = hasFlight(pixels, axis)
+    ? likelyPlaces(refined, tip, evidence, view)
+    : null;
+  if (places) {
+    return { tip, alternatives: [], places };
+  }
   const share =
     Math.hypot(axis.end.x - tip.x, axis.end.y - tip.y) / lengthInPicture(view, tip);
   if (share < PLAUSIBLE_LENGTH.min && hasFlight(pixels, axis)) {
@@ -114,6 +131,42 @@ export function findTip(groups, evidence, view) {
   const isPlausible = share > PLAUSIBLE_LENGTH.min && share < PLAUSIBLE_LENGTH.max;
   const error = isPlausible ? CLEAR_ERROR : ODD_LENGTH_ERROR;
   return uncertainTip(tip, refined.direction, error);
+}
+
+/** The places of the model and the place where the point is seen, spread a little to the sides. */
+function likelyPlaces(axis, tip, evidence, view) {
+  const seen = along(axis, tip);
+  const scaleAt = (position) =>
+    lengthInPicture(view, pointOn(axis, position)) / DART_LENGTH_MM;
+  const line = {
+    pointAt: (position, side) => pointOn(axis, position, side),
+    seen,
+    last: along(axis, axis.end),
+    scale: axis.scale,
+    scaleAt,
+  };
+  const modelled = likelyPositions(line, evidence, view);
+  if (!modelled) {
+    return null;
+  }
+  const positions = [
+    ...modelled.map(({ position, weight }) => ({
+      position,
+      weight: weight * (1 - SEEN_SHARE),
+    })),
+    ...SPREAD.map(({ step, weight }) => ({
+      position: seen + step,
+      weight: weight * SEEN_SHARE,
+    })),
+  ];
+  return positions
+    .filter(({ weight }) => weight > SMALLEST_WEIGHT)
+    .flatMap(({ position, weight }) =>
+      SPREAD.map(({ step, weight: sideWeight }) => ({
+        ...pointOn(axis, position, step * SIDE_ERROR_PIXELS),
+        weight: weight * sideWeight,
+      })),
+    );
 }
 
 /** The piece with the most change on the playing area comes first: that is the dart. */
@@ -200,7 +253,7 @@ function uncertainTip(tip, direction, error) {
       };
     }),
   );
-  return { tip, alternatives };
+  return { tip, alternatives, places: null };
 }
 
 /** How long a dart looks when its tip is at this place of the picture. */

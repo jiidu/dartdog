@@ -51,6 +51,7 @@ const FILES = [
   'js/vision/camera-move.js',
   'js/vision/camera-pose.js',
   'js/vision/camera.js',
+  'js/vision/dart-model.js',
   'js/vision/dart-shape.js',
   'js/vision/ellipse.js',
   'js/vision/homography.js',

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { hitLabel, pointToHit, polarToPoint } from '../../js/board.js';
+import { hitLabel, likelyHits, pointToHit, polarToPoint } from '../../js/board.js';
 
 const cases = [
   [0, 0, 'Bull'],
@@ -22,3 +22,15 @@ for (const [radius, degrees, expected] of cases) {
     assert.equal(hitLabel(pointToHit(polarToPoint(radius, degrees))), expected);
   });
 }
+
+test('likely hits come in order, and unlikely ones are left out', () => {
+  const single = { ...polarToPoint(60, 0), weight: 0.6 };
+  const treble = { ...polarToPoint(103, 0), weight: 0.35 };
+  const double = { ...polarToPoint(166, 0), weight: 0.05 };
+  const hits = likelyHits([double, treble, single]);
+  assert.deepEqual(
+    hits.map(({ hit }) => hitLabel(hit)),
+    ['20', 'T20'],
+  );
+  assert.equal(hits[0].point, single);
+});

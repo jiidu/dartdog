@@ -7,6 +7,7 @@ import {
   mappingFromHandles,
 } from '../../js/vision/calibration.js';
 import { createLift, isTooStraight } from '../../js/vision/camera-pose.js';
+import { likelyPositions } from '../../js/vision/dart-model.js';
 import { findTip } from '../../js/vision/dart-shape.js';
 import { project } from '../../js/vision/homography.js';
 import { levelAt } from '../../js/vision/steady.js';
@@ -307,6 +308,45 @@ test('a dart that shows only in pieces is large enough, but scattered noise is n
   );
   const specks = Array.from({ length: 40 }, (_, index) => pieceAt(400 + index, 200, 10));
   assert.equal(tracker.isLargeEnough(specks), false);
+});
+
+test('a point that does not show on its field is placed by the rest of the dart', () => {
+  const TIP = 100;
+  const END = 245;
+  const POINT_MM = 30;
+  const PIXEL_ROWS = 40;
+  const levels = (levelAt) =>
+    Uint8ClampedArray.from({ length: END * PIXEL_ROWS * 4 }, (_, i) =>
+      levelAt(Math.floor(i / 4) % END, Math.floor(i / 4 / END) - PIXEL_ROWS / 2),
+    );
+  const reference = levels(() => 30);
+  // The barrel is bright, and the point is as black as the field.
+  const image = levels((x, side) =>
+    x >= TIP + POINT_MM && Math.abs(side) <= 3 ? 180 : 30,
+  );
+  const difference = {
+    image,
+    reference,
+    tolerance: new Uint8Array(END * PIXEL_ROWS),
+    redShift: 0,
+    greenShift: 0,
+    blueShift: 0,
+    at: (pixel) => Math.abs(image[pixel * 4] - reference[pixel * 4]),
+    isShadow: () => false,
+  };
+  const line = {
+    pointAt: (position, side) => ({ x: position, y: PIXEL_ROWS / 2 + side }),
+    seen: TIP + POINT_MM,
+    last: END,
+    scale: 1,
+    scaleAt: () => 1,
+  };
+  const view = { width: END, height: PIXEL_ROWS };
+  const positions = likelyPositions(line, { difference, threshold: 14 }, view);
+  const best = positions.reduce((a, b) => (b.weight > a.weight ? b : a));
+  assert.ok(Math.abs(best.position - TIP) < 5, `found at ${best.position}`);
+  const total = positions.reduce((sum, { weight }) => sum + weight, 0);
+  assert.ok(Math.abs(total - 1) < 1e-6);
 });
 
 test('accuracy over the whole board', () => {

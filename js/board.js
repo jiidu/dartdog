@@ -84,6 +84,18 @@ export function pointToHit({ x, y }) {
   return { sector, multiplier: multiplierAtRadius(radius) };
 }
 
+/** The board is aligned to about this many millimetres, so the wires may be a little aside. */
+const ALIGNMENT_MM = 0.6;
+const BOARD_ERRORS = [
+  { x: 0, y: 0, share: 0.4 },
+  { x: ALIGNMENT_MM, y: 0, share: 0.15 },
+  { x: -ALIGNMENT_MM, y: 0, share: 0.15 },
+  { x: 0, y: ALIGNMENT_MM, share: 0.15 },
+  { x: 0, y: -ALIGNMENT_MM, share: 0.15 },
+];
+/** Less likely hits than this are not asked about. */
+const LIKELY_SHARE = 0.15;
+
 /** The different hits of the points: that of the first point, then the most common ones. */
 export function rankedHits(points) {
   const counts = new Map();
@@ -95,6 +107,29 @@ export function rankedHits(points) {
   const [best, ...others] = [...counts.values()];
   others.sort((a, b) => b.count - a.count);
   return [best, ...others].map(({ hit }) => hit);
+}
+
+/**
+ * The hits that are likely enough, the likeliest first, as [{ hit, point }]. The places have
+ * weights, and `point` is the heaviest of them in that hit.
+ */
+export function likelyHits(places) {
+  const byHit = new Map();
+  let all = 0;
+  for (const place of places) {
+    for (const { x, y, share } of BOARD_ERRORS) {
+      const hit = pointToHit({ x: place.x + x, y: place.y + y });
+      const key = `${hit.sector}x${hit.multiplier}`;
+      const found = byHit.get(key) ?? { hit, point: place, weight: 0 };
+      const point = place.weight > found.point.weight ? place : found.point;
+      byHit.set(key, { hit, point, weight: found.weight + place.weight * share });
+      all += place.weight * share;
+    }
+  }
+  return [...byHit.values()]
+    .sort((a, b) => b.weight - a.weight)
+    .filter(({ weight }, index) => index === 0 || weight / all > LIKELY_SHARE)
+    .map(({ hit, point }) => ({ hit, point }));
 }
 
 function multiplierAtRadius(radius) {
