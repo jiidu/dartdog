@@ -5,10 +5,17 @@ import { project } from './homography.js';
 /** Typical length outside the board, and the part of it where the pixels are centred. */
 const DART_LENGTH_MM = 145;
 const CENTRE_SHARE = 0.72;
-/** Seen shorter than this the dart points at the camera, and its axis cannot be measured. */
-const MIN_VISIBLE_PIXELS = 28;
-/** Darts lean a little, so the axis may differ this much from straight out of the board. */
-const MAX_LEAN = (32 * Math.PI) / 180;
+/**
+ * Darts are seldom straight in the board; some almost hang. Their tail may be this far aside, as a
+ * share of the length. The nearer to the front the camera is, the more that turns the dart in the
+ * picture, so the allowed angle grows between these limits.
+ */
+const MAX_SIDEWAYS = 0.8;
+const LEAN_LIMITS = { min: (32 * Math.PI) / 180, max: (100 * Math.PI) / 180 };
+/** How much it counts that the wide flight is at the far end of the line and not at the point. */
+const FLIGHT_GAIN = 0.6;
+/** How far from the line a flight is seen, in millimetres: wider than any barrel. */
+const FLIGHT_SIDE_MM = { min: 6, max: 24 };
 /** Half of the width of a barrel; pixels this close to a line support it. */
 const HALF_BARREL_MM = 3.5;
 const MIN_HALF_BARREL_PIXELS = 1.5;
@@ -21,8 +28,14 @@ const SUPPORT_MM = 10;
 const MIN_SUPPORT = 0.55;
 /** How far from the end of the flight the point is looked for, in dart lengths. */
 const SEARCH_LENGTH = 1.65;
-/** Along the axis a weaker change is enough, because the dart is known to be there. */
+/**
+ * Along the axis a weaker change is enough, because the dart is known to be there. Noise may show as
+ * well, so the point is looked for with the normal limit too. When the places are further apart
+ * than some pixels, the one is chosen that makes the length of the dart more likely.
+ */
 const WEAK_CHANGE = 0.5;
+const CLEAR_CHANGE = 1;
+const SAME_PLACE_PIXELS = 4;
 /** Blurring makes the dart look longer by about this many pixels. */
 const BLUR_PIXELS = 2.5;
 
@@ -47,19 +60,21 @@ export function findTip(groups, evidence, view) {
   const middle = mean(pixels);
   const { base, vector } = estimateDart(view, middle, DART_LENGTH_MM, CENTRE_SHARE);
   const length = Math.hypot(vector.x, vector.y);
-  const axis =
-    length >= MIN_VISIBLE_PIXELS
-      ? fitAxis(pixels, vector, pixelsPerMm(view, base))
-      : null;
+  const scale = pixelsPerMm(view, base);
+  const expected = {
+    angle: Math.atan2(vector.y, vector.x),
+    maxLean: largestLean(length / (DART_LENGTH_MM * scale)),
+  };
+  const axis = fitAxis(pixels, expected, scale);
   if (!axis) {
     const tip = {
       x: middle.x - vector.x * CENTRE_SHARE,
       y: middle.y - vector.y * CENTRE_SHARE,
     };
     const direction = { x: vector.x / length, y: vector.y / length };
-    return uncertainTip(tip, direction, hiddenError(pixelsPerMm(view, base)));
+    return uncertainTip(tip, direction, hiddenError(scale));
   }
-  const seenTip = followToTip(axis, evidence, view);
+  const seenTip = likelyTip(axis, evidence, view);
   const refined = refineAxis(axis, seenTip, evidence, view);
   const tip = pointOn(refined, along(refined, seenTip));
   const share =
@@ -71,6 +86,23 @@ export function findTip(groups, evidence, view) {
   const isPlausible = share > PLAUSIBLE_LENGTH.min && share < PLAUSIBLE_LENGTH.max;
   const error = isPlausible ? CLEAR_ERROR : ODD_LENGTH_ERROR;
   return uncertainTip(tip, refined.direction, error);
+}
+
+/** `seenShare` is how much of its length a straight dart shows: 0 from the front, 1 from the side. */
+function largestLean(seenShare) {
+  const angle = Math.atan2(MAX_SIDEWAYS, Math.min(1, seenShare));
+  return Math.min(LEAN_LIMITS.max, Math.max(LEAN_LIMITS.min, angle));
+}
+
+function likelyTip(axis, evidence, view) {
+  const weak = followToTip(axis, evidence, view, WEAK_CHANGE);
+  const clear = followToTip(axis, evidence, view, CLEAR_CHANGE);
+  const oddness = (tip) => {
+    const length = Math.hypot(axis.end.x - tip.x, axis.end.y - tip.y);
+    return Math.abs(Math.log(length / lengthInPicture(view, tip)));
+  };
+  const isSamePlace = Math.hypot(clear.x - weak.x, clear.y - weak.y) <= SAME_PLACE_PIXELS;
+  return isSamePlace || oddness(weak) <= oddness(clear) ? weak : clear;
 }
 
 function hiddenError(scale) {
@@ -226,9 +258,8 @@ function pixelsPerMm({ lift }, base) {
 }
 
 /** Line with the most pixels close to it, among those that lean as a dart can. */
-function fitAxis(pixels, vector, scale) {
+function fitAxis(pixels, expected, scale) {
   const halfWidth = Math.max(MIN_HALF_BARREL_PIXELS, HALF_BARREL_MM * scale);
-  const expected = Math.atan2(vector.y, vector.x);
   const random = createRandom();
   const every = Math.ceil(pixels.length / MAX_SAMPLES);
   const samples = pixels.filter((_, index) => index % every === 0);
@@ -236,8 +267,7 @@ function fitAxis(pixels, vector, scale) {
   for (let trial = 0; trial < LINE_TRIALS; trial += 1) {
     const a = samples[Math.floor(random() * samples.length)];
     const b = samples[Math.floor(random() * samples.length)];
-    const line = lineThrough(a, b, expected);
-    if (line) {
+    for (const line of linesThrough(a, b, expected)) {
       const support = lineSupport(line, samples, halfWidth, expected);
       if (!best || support > best.support) {
         best = { line, support };
@@ -250,17 +280,15 @@ function fitAxis(pixels, vector, scale) {
   const inliers = pixels.filter(
     (pixel) => Math.abs(across(best.line, pixel)) <= halfWidth,
   );
-  const line = barrelLine(
-    inliers,
-    principalLine(inliers, expected) ?? best.line,
-    expected,
-  );
-  const last = inliers.reduce(
-    (max, pixel) => Math.max(max, along(line, pixel)),
-    -Infinity,
-  );
+  const { x, y } = best.line.direction;
+  const found = { angle: Math.atan2(y, x), maxLean: expected.maxLean };
+  const line = barrelLine(inliers, principalLine(inliers, found) ?? best.line, found);
+  const positions = inliers.map((pixel) => along(line, pixel));
+  const first = positions.reduce((a, b) => Math.min(a, b), Infinity);
+  const last = positions.reduce((a, b) => Math.max(a, b), -Infinity);
   return {
     ...line,
+    first,
     last,
     end: {
       x: line.origin.x + line.direction.x * last,
@@ -293,7 +321,8 @@ function barrelLine(pixels, line, expected) {
 
 /**
  * Length of the line that has changed pixels on it. Counting pixels instead would favour any line
- * through the flight, which is far wider than the rest of the dart.
+ * through the flight, which is far wider than the rest of the dart. The wide flight also tells
+ * which end is the tail.
  */
 function lineSupport(line, pixels, halfWidth, expected) {
   const BIN_PIXELS = 2;
@@ -303,16 +332,43 @@ function lineSupport(line, pixels, halfWidth, expected) {
       bins.add(Math.round(along(line, pixel) / BIN_PIXELS));
     }
   }
-  const angle = Math.atan2(line.direction.y, line.direction.x) - expected;
-  const lean = Math.acos(Math.cos(angle)) / MAX_LEAN;
-  return bins.size * (1 - LEAN_PENALTY * lean * lean);
+  const angle = Math.atan2(line.direction.y, line.direction.x) - expected.angle;
+  const lean = Math.acos(Math.cos(angle)) / expected.maxLean;
+  const ends = [...bins].map((bin) => bin * BIN_PIXELS);
+  const flight = flightPlace(line, pixels, halfWidth / HALF_BARREL_MM, ends);
+  return bins.size * (1 - LEAN_PENALTY * lean * lean) * (1 + FLIGHT_GAIN * flight);
 }
 
-function lineThrough(a, b, expected) {
-  if (a.x === b.x && a.y === b.y) {
-    return null;
+/** Where the wide part is on the line: 1 at its far end, -1 at the point, 0 when not seen. */
+function flightPlace(line, pixels, scale, positions) {
+  const MIN_PIXELS = 6;
+  const MARGIN = 4;
+  const first = Math.min(...positions);
+  const last = Math.max(...positions);
+  const half = Math.max(1, (last - first) / 2);
+  let count = 0;
+  let sum = 0;
+  for (const pixel of pixels) {
+    const side = Math.abs(across(line, pixel)) / scale;
+    const position = along(line, pixel);
+    const isOnLine = position > first - MARGIN && position < last + MARGIN;
+    if (isOnLine && side > FLIGHT_SIDE_MM.min && side < FLIGHT_SIDE_MM.max) {
+      count += 1;
+      sum += (position - first - half) / half;
+    }
   }
-  return leaningLine(a, Math.atan2(b.y - a.y, b.x - a.x), expected);
+  return count < MIN_PIXELS ? 0 : Math.max(-1, Math.min(1, sum / count));
+}
+
+/** Both directions of the line, when a dart may lean so much that either could be right. */
+function linesThrough(a, b, expected) {
+  if (a.x === b.x && a.y === b.y) {
+    return [];
+  }
+  const angle = Math.atan2(b.y - a.y, b.x - a.x);
+  return [angle, angle + Math.PI]
+    .filter((candidate) => isPossible(candidate, expected))
+    .map((candidate) => directedLine(a, candidate));
 }
 
 function principalLine(pixels, expected) {
@@ -330,23 +386,36 @@ function principalLine(pixels, expected) {
 
 /** Directs the line from the tip to the flight; null when no dart can lean so much. */
 function leaningLine(origin, angle, expected) {
-  const isForward = Math.cos(angle - expected) > 0;
+  const isForward = Math.cos(angle - expected.angle) > 0;
   const directed = isForward ? angle : angle + Math.PI;
-  if (Math.cos(directed - expected) < Math.cos(MAX_LEAN)) {
-    return null;
-  }
-  return { origin, direction: { x: Math.cos(directed), y: Math.sin(directed) } };
+  return isPossible(directed, expected) ? directedLine(origin, directed) : null;
 }
 
-/** The place nearest to the board along the axis where the dart still shows. */
-function followToTip(axis, { difference, threshold }, view) {
+function isPossible(angle, expected) {
+  return Math.cos(angle - expected.angle) >= Math.cos(expected.maxLean);
+}
+
+function directedLine(origin, angle) {
+  return { origin, direction: { x: Math.cos(angle), y: Math.sin(angle) } };
+}
+
+/**
+ * The place nearest to the board along the axis where the dart still shows. `share` of the normal
+ * limit is enough for a change.
+ */
+function followToTip(axis, { difference, threshold }, view, share) {
   const STEP = 0.5;
-  const limit = threshold * WEAK_CHANGE;
+  const limit = threshold * share;
   const isDartAt = (position) =>
     [-2, -1, 0, 1, 2].some(
       (side) => changeAt(difference, view, pointOn(axis, position, side)) > limit,
     );
-  const longest = lengthInPicture(view, tipFromEnd(axis, view)) * SEARCH_LENGTH;
+  /** The expected length is a poor guess from the front, so the seen one counts too. */
+  const SEEN_MARGIN = 1.3;
+  const longest = Math.max(
+    lengthInPicture(view, tipFromEnd(axis, view)) * SEARCH_LENGTH,
+    (axis.last - axis.first) * SEEN_MARGIN,
+  );
   const shows = [];
   for (let distance = 0; distance <= longest; distance += STEP) {
     shows.push(isDartAt(axis.last - distance));
