@@ -35,6 +35,20 @@ export function hitLabel(hit) {
   return `${prefix}${hit.sector}`;
 }
 
+/** The opposite of hitLabel; null for anything else. */
+export function parseHitLabel(label) {
+  if (label === 'Miss') {
+    return MISS;
+  }
+  if (label === 'Bull') {
+    return { sector: BULL, multiplier: 2 };
+  }
+  const match = /^([DT]?)(\d+)$/.exec(label);
+  const multiplier = { '': 1, D: 2, T: 3 }[match?.[1]];
+  const hit = match && { sector: Number(match[2]), multiplier };
+  return hit && hitLabel(hit) === label && isValidHit(hit) ? hit : null;
+}
+
 export function isValidHit(hit) {
   if (!hit || ![1, 2, 3].includes(hit.multiplier)) {
     return false;

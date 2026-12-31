@@ -1,6 +1,6 @@
 import { RADIUS, SECTORS, SECTOR_ANGLE, polarToPoint } from '../board.js';
+import { svg } from './svg.js';
 
-const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
 const NUMBER_RADIUS = 195;
 
 /** Dartboard as an SVG whose coordinates are board millimetres. */
@@ -40,15 +40,5 @@ function wedge(radius, angle, className) {
 
 function sectorNumber(sector, angle) {
   const { x, y } = polarToPoint(NUMBER_RADIUS, angle);
-  const text = svg('text', { x, y });
-  text.textContent = sector;
-  return text;
-}
-
-function svg(tag, attributes) {
-  const element = document.createElementNS(SVG_NAMESPACE, tag);
-  Object.entries(attributes).forEach(([name, value]) =>
-    element.setAttribute(name, value),
-  );
-  return element;
+  return svg('text', { x, y }, sector);
 }

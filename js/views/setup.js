@@ -1,5 +1,6 @@
 import { GAMES, defaultOptions, getGame } from '../games/index.js';
 import { h, setChildren } from './dom.js';
+import { createFooter } from './footer.js';
 import { createHeader } from './header.js';
 
 const MAX_PLAYERS = 8;
@@ -26,7 +27,7 @@ export function defaultConfig() {
   };
 }
 
-export function createSetupView({ initialConfig, knownNames, onStart }) {
+export function createSetupView({ initialConfig, knownNames, onStart, onShowStats }) {
   const config = structuredClone(initialConfig);
   const playerSection = h('section', { class: 'panel' });
   const ruleSection = h('section', { class: 'panel' });
@@ -141,10 +142,13 @@ export function createSetupView({ initialConfig, knownNames, onStart }) {
   return h(
     'main',
     { class: 'setup' },
-    createHeader(),
+    createHeader(
+      h('button', { type: 'button', onclick: () => onShowStats(config) }, 'Statistics'),
+    ),
     playerSection,
     ruleSection,
     startButton,
+    createFooter(),
   );
 }
 

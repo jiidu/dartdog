@@ -15,7 +15,8 @@ import { h } from './dom.js';
 const FRAME_INTERVAL_MS = 100;
 /** A camera needs a moment to adjust its exposure, so the board is searched several times. */
 const SEARCH_INTERVAL_MS = 400;
-const SEARCH_ATTEMPTS = 6;
+/** In time and not in attempts, so that a slow device does not keep the player waiting. */
+const SEARCH_DURATION_MS = 2400;
 
 const CALIBRATION_TEXT = {
   searching: 'Looking for the board…',
@@ -134,10 +135,10 @@ export function createCameraPanel({ onDart, onFallen, onTakeout, onBlocked }) {
 
   function calibrate() {
     beginCalibration(CALIBRATION_TEXT.searching);
-    searchBoard(SEARCH_ATTEMPTS);
+    searchBoard(performance.now() + SEARCH_DURATION_MS);
   }
 
-  function searchBoard(attemptsLeft) {
+  function searchBoard(deadline) {
     clearTimeout(searchTimer);
     searchTimer = setTimeout(() => {
       const found = findBoard(camera.grabFrame());
@@ -146,8 +147,8 @@ export function createCameraPanel({ onDart, onFallen, onTakeout, onBlocked }) {
         const isStraight = isTooStraight(currentMapping(), camera.width, camera.height);
         showStatus(isStraight ? CALIBRATION_TEXT.straight : CALIBRATION_TEXT.found);
         redraw();
-      } else if (attemptsLeft > 1) {
-        searchBoard(attemptsLeft - 1);
+      } else if (performance.now() < deadline) {
+        searchBoard(deadline);
       } else {
         showStatus(`Board not found. ${CALIBRATION_TEXT.manual}`);
       }

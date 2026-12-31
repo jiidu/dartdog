@@ -134,6 +134,14 @@ button.primary:hover:enabled {
   gap: 0.5rem;
 }
 
+/* Before the app has started */
+
+.intro {
+  max-width: 34rem;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
 /* Header */
 
 .app-header {
@@ -303,6 +311,14 @@ legend {
 .choices input:focus-visible + span {
   outline: 2px solid var(--text);
   outline-offset: 2px;
+}
+
+footer {
+  font-size: 0.85rem;
+}
+
+footer a {
+  color: inherit;
 }
 
 /* Play */
@@ -736,4 +752,170 @@ details > summary {
 
 .question p {
   margin: 0 0 0.5rem;
+}
+
+/* Statistics */
+
+.stats {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  max-width: 34rem;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+.stats-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2rem;
+}
+
+.stats h3 {
+  font-size: 1.4rem;
+}
+
+.stats .panel {
+  justify-items: stretch;
+}
+
+.tips ul {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tips li {
+  padding-left: 0.75rem;
+  border-left: 3px solid var(--orange);
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: 0.5rem;
+}
+
+.tiles > div {
+  padding: 0.6rem 0.75rem;
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+
+.tiles dt {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.tiles dd {
+  font-family: var(--display);
+  font-size: 1.6rem;
+  font-weight: 700;
+}
+
+figure {
+  margin: 0;
+}
+
+figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.key-line::before,
+.key-match::before {
+  content: '';
+  display: inline-block;
+  margin-right: 0.4rem;
+  vertical-align: middle;
+}
+
+.key-line::before {
+  width: 1rem;
+  height: 2px;
+  background: var(--orange);
+}
+
+.key-match::before {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+/* Sideways strokes read the chart, and up and down still scrolls the page. */
+.trend {
+  display: block;
+  width: 100%;
+  touch-action: pan-y;
+}
+
+.trend .grid {
+  stroke: var(--button);
+}
+
+.trend .tick {
+  fill: var(--muted);
+  font-size: 11px;
+}
+
+.trend .value {
+  dominant-baseline: central;
+  text-anchor: end;
+}
+
+.trend .last {
+  text-anchor: end;
+}
+
+.trend .match {
+  fill: var(--muted);
+}
+
+.trend .line {
+  fill: none;
+  stroke: var(--orange);
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+.trend .marker {
+  fill: var(--orange);
+  stroke: var(--background);
+  stroke-width: 2;
+}
+
+.trend .cursor {
+  stroke: var(--line);
+}
+
+.readout {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.stats table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.stats th,
+.stats td {
+  padding: 0.35rem 0;
+  border-bottom: 1px solid var(--button);
+  text-align: right;
+}
+
+.stats th {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.stats :is(th, td):first-child {
+  text-align: left;
 }

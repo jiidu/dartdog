@@ -1,7 +1,26 @@
 {
   "name": "dartdog",
   "version": "0.1.0-alpha",
-  "description": "Darts scoreboard for the browser with optional camera scoring",
+  "description": "Free darts scoreboard for the browser, with automatic camera scoring, checkout suggestions and statistics",
+  "keywords": [
+    "darts",
+    "dartboard",
+    "scoreboard",
+    "darts-scorer",
+    "computer-vision",
+    "camera",
+    "pwa",
+    "501",
+    "cricket"
+  ],
+  "homepage": "https://github.com/jiidu/dartdog#readme",
+  "bugs": "https://github.com/jiidu/dartdog/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jiidu/dartdog.git"
+  },
+  "license": "GPL-3.0-only",
+  "author": "JP Hakoluoto",
   "private": true,
   "type": "module",
   "scripts": {
