@@ -47,14 +47,14 @@ const noise = createNoise();
 const EMPTY_BOARDS = Array.from({ length: 4 }, emptyBoard);
 let frameNumber = 0;
 
-/** Alternating dark and light sectors. */
+/** Alternating dark and light sectors, as the RGBA pixels of a camera frame. */
 function emptyBoard() {
-  const image = new Uint8Array(WIDTH * HEIGHT);
+  const image = new Uint8ClampedArray(WIDTH * HEIGHT * 4);
   for (let y = 0; y < HEIGHT; y += 1) {
     for (let x = 0; x < WIDTH; x += 1) {
       const point = project(mapping.frameToBoard, { x, y });
       const sector = Math.floor((Math.atan2(point.y, point.x) / Math.PI) * 10 + 10.5);
-      image[y * WIDTH + x] = (sector % 2 ? 60 : 180) + noise();
+      setPixel(image, x, y, (sector % 2 ? 60 : 180) + noise());
     }
   }
   return image;
@@ -63,11 +63,12 @@ function emptyBoard() {
 function frame(darts = [], hasHand = false, brightness = 0) {
   frameNumber += 1;
   const empty = EMPTY_BOARDS[frameNumber % EMPTY_BOARDS.length];
-  const image = empty.map((level) => level + brightness);
+  const image =
+    brightness === 0 ? empty.slice() : empty.map((level) => level + brightness);
   darts.forEach((dart) => drawDart(image, dart));
   if (hasHand) {
     for (let y = 100; y < 400; y += 1) {
-      image.fill(120, y * WIDTH + 300, y * WIDTH + 560);
+      image.fill(120, (y * WIDTH + 300) * 4, (y * WIDTH + 560) * 4);
     }
   }
   return image;
@@ -86,24 +87,24 @@ function drawDart(image, boardPoint) {
         const row = Math.round(y + dy);
         const isInside = column >= 0 && column < WIDTH && row >= 0 && row < HEIGHT;
         if (isInside && Math.hypot(dx, dy) <= radius) {
-          image[row * WIDTH + column] = 245;
+          setPixel(image, column, row, 245);
         }
       }
     }
   }
 }
 
-/** Grey levels as the RGBA pixels of a camera frame. */
-function toRgba(image) {
-  const rgba = new Uint8ClampedArray(image.length * 4);
-  image.forEach((level, i) => rgba.fill(level, i * 4, i * 4 + 4));
-  return rgba;
+function setPixel(image, x, y, level) {
+  const i = (y * WIDTH + x) * 4;
+  image[i] = level;
+  image[i + 1] = level;
+  image[i + 2] = level;
 }
 
 function settle(tracker, ...scene) {
   const events = [];
   for (let i = 0; i < FRAMES_TO_SETTLE; i += 1) {
-    events.push(tracker.process(toRgba(frame(...scene))));
+    events.push(tracker.process(frame(...scene)));
   }
   return events
     .filter(Boolean)
@@ -200,7 +201,7 @@ test('a dart next to a wire has both sides as options', () => {
     const tracker = readyTracker();
     const scene = [polarToPoint(130, degrees)];
     const events = Array.from({ length: FRAMES_TO_SETTLE }, () =>
-      tracker.process(toRgba(frame(scene))),
+      tracker.process(frame(scene)),
     );
     return events.find(Boolean).options.map(hitLabel).sort();
   };

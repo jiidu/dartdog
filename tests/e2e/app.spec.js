@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { polarToPoint } from '../../js/board.js';
-import { AUTHOR, VERSION } from '../../js/version.js';
+import { AUTHOR, SOURCE_URL, VERSION } from '../../js/version.js';
 import { CALIBRATION_MARKS } from '../../js/vision/calibration.js';
 
 const score = (page, name) =>
@@ -343,4 +343,77 @@ test('camera: finds a coloured board by itself and calls the darts', async ({ pa
   await press(page, 'Sound off');
   // Only the dart seen by the camera is called, not the one entered by hand.
   expect(await page.evaluate(() => window.spoken)).toEqual(['Treble 20']);
+});
+
+test('statistics: a finished match is saved, shown and exported', async ({ page }) => {
+  await page.goto('/');
+  await page.getByLabel('Player name').fill('Matti');
+  await press(page, 'Add');
+  await page.getByRole('radio', { name: '101', exact: true }).check();
+  await press(page, 'Start game');
+  for (let round = 0; round < 2; round += 1) {
+    await press(page, '3x');
+    await press(page, '17');
+    await press(page, 'Bull 50');
+    if (round === 0) {
+      await press(page, 'Play again');
+    }
+  }
+  await press(page, 'End game');
+  await press(page, 'Statistics');
+  const tile = (label) => page.locator('.tiles > div', { hasText: label });
+  await expect(tile('Matches')).toContainText('2');
+  await expect(tile('Best checkout')).toContainText('101');
+  await expect(tile('Best leg of 101')).toContainText('2 darts');
+  await expect(page.locator('.trend .match')).toHaveCount(2);
+
+  const downloading = page.waitForEvent('download');
+  await press(page, 'Spreadsheet (CSV)');
+  expect((await downloading).suggestedFilename()).toBe('dartdog.csv');
+
+  await press(page, 'Back');
+  await expect(page.getByText('Matti')).toBeVisible();
+});
+
+test('statistics: a long history fits a phone', async ({ page }) => {
+  const width = 360;
+  await page.setViewportSize({ width, height: 640 });
+  await page.goto('/');
+  await page.evaluate(() => {
+    const history = Array.from({ length: 30 }, (_, index) => ({
+      startedAt: new Date(Date.UTC(2027, 0, index + 1)).toISOString(),
+      config: {
+        players: ['Matti', 'Liisa'],
+        gameId: 'x01',
+        options: { startScore: 501, inRule: 'straight', outRule: 'double' },
+        legsToWin: 1,
+        setsToWin: 1,
+      },
+      darts: Array(10)
+        .fill(index % 3 ? '20 5 T20 20 1 1' : '20 5 5 20 1 1')
+        .join(' '),
+    }));
+    localStorage.setItem('dartdog:history', JSON.stringify(history));
+  });
+  await press(page, 'Statistics');
+  await expect(page.locator('.tips li').first()).toContainText('drift to the left');
+  await page.screenshot({ path: 'test-results/stats.png', fullPage: true });
+  await page.locator('.trend').hover({ position: { x: 100, y: 60 } });
+  await expect(page.locator('.readout')).toContainText('Jan 2027');
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(width);
+  await page.getByRole('radio', { name: 'Liisa' }).check();
+  await expect(page.locator('.tips')).not.toContainText('left');
+});
+
+test('the first page shows the author, the source and the license', async ({ page }) => {
+  await page.goto('/');
+  const footer = page.locator('footer');
+  await expect(
+    footer.getByRole('link', { name: `DartDog by ${AUTHOR}` }),
+  ).toHaveAttribute('href', SOURCE_URL);
+  await expect(footer).toContainText('GPLv3');
+  await footer.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'test-results/footer.png' });
 });

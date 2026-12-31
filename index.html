@@ -5,14 +5,68 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="dark" />
     <meta name="theme-color" content="#121212" />
-    <title>DartDog</title>
+    <title>DartDog – free darts scoreboard with camera scoring</title>
+    <meta
+      name="description"
+      content="Free darts scorer for phone, tablet and computer. Play X01, Cricket and Around the clock with checkout suggestions, statistics and automatic camera scoring. No account needed."
+    />
+    <meta name="author" content="JP Hakoluoto" />
+    <link rel="canonical" href="https://jiidu.github.io/dartdog/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://jiidu.github.io/dartdog/" />
+    <meta
+      property="og:image"
+      content="https://jiidu.github.io/dartdog/docs/social-preview.png"
+    />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
+    <meta property="og:image:alt" content="DartDog logo: an orange Icelandic sheepdog" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta property="og:site_name" content="DartDog" />
+    <meta
+      property="og:title"
+      content="DartDog – free darts scoreboard with camera scoring"
+    />
+    <meta
+      property="og:description"
+      content="You throw, the dog keeps score. X01, Cricket and Around the clock in your browser."
+    />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "DartDog",
+        "url": "https://jiidu.github.io/dartdog/",
+        "description": "Free darts scoreboard with automatic camera scoring, checkout suggestions and statistics.",
+        "applicationCategory": "SportsApplication",
+        "operatingSystem": "Any",
+        "browserRequirements": "Requires JavaScript",
+        "isAccessibleForFree": true,
+        "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+        "author": { "@type": "Person", "name": "JP Hakoluoto" },
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR" }
+      }
+    </script>
     <link rel="icon" href="icons/logo.svg" type="image/svg+xml" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="icons/icon-180.png" />
     <link rel="stylesheet" href="css/style.css" />
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app">
+      <!-- Shown until the app starts, and to search engines and browsers without JavaScript. -->
+      <main class="intro">
+        <h1>DartDog</h1>
+        <p>
+          A free darts scoreboard for phones, tablets and computers. Play X01, Cricket and
+          Around the clock, get checkout suggestions and statistics, or let a camera keep
+          the score.
+        </p>
+        <noscript
+          ><p>DartDog needs JavaScript. Turn it on in the browser settings.</p></noscript
+        >
+      </main>
+    </div>
     <script type="module" src="js/main.js"></script>
   </body>
 </html>

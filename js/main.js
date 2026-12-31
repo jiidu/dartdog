@@ -1,7 +1,9 @@
-import { createMatch, isValidConfig, isValidMatch } from './match.js';
+import { createMatch, isValidConfig, isValidMatch, replay } from './match.js';
+import { loadHistory, recordMatch } from './stats/history.js';
 import { load, save } from './storage.js';
 import { createPlayView } from './views/play.js';
 import { createSetupView, defaultConfig } from './views/setup.js';
+import { createStatsView } from './views/stats.js';
 
 const MAX_KNOWN_NAMES = 20;
 const root = document.getElementById('app');
@@ -19,6 +21,10 @@ function showSetup() {
     initialConfig: isValidConfig(savedConfig) ? savedConfig : defaultConfig(),
     knownNames: loadKnownNames(),
     onStart: startMatch,
+    onShowStats: (config) => {
+      save('config', config);
+      showView(createStatsView({ history: loadHistory(), onBack: showSetup }));
+    },
   });
   showView(view);
 }
@@ -27,20 +33,28 @@ function startMatch(config) {
   save('config', config);
   const names = new Set([...config.players, ...loadKnownNames()]);
   save('names', [...names].slice(0, MAX_KNOWN_NAMES));
-  const match = createMatch(config);
+  const match = { ...createMatch(config), startedAt: new Date().toISOString() };
   save('match', match);
   showMatch(match);
 }
 
 function showMatch(initialMatch) {
+  let match = initialMatch;
   const view = createPlayView({
     initialMatch,
-    onChange: (match) => save('match', match),
+    onChange: (changedMatch) => {
+      match = changedMatch;
+      save('match', match);
+      if (replay(match).winner !== null) {
+        recordMatch(match);
+      }
+    },
     onRematch: () => {
       view.destroy();
       startMatch(initialMatch.config);
     },
     onExit: () => {
+      recordMatch(match);
       view.destroy();
       showSetup();
     },
@@ -55,7 +69,8 @@ function loadKnownNames() {
 
 const savedMatch = load('match');
 if (isValidMatch(savedMatch)) {
-  showMatch(savedMatch);
+  // Matches saved by an older version have no starting time.
+  showMatch({ startedAt: new Date().toISOString(), ...savedMatch });
 } else {
   showSetup();
 }

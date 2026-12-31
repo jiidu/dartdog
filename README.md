@@ -5,10 +5,13 @@
 
 **You throw, the dog keeps score.**
 
-A simple darts scoreboard for phones, tablets and computers.<br />
+A free, open source darts scoreboard for phones, tablets and computers.<br />
 Tap in your darts, or let a camera watch the board.
 
-`v0.1.0-alpha` · By JP Hakoluoto
+**[Play now](https://jiidu.github.io/dartdog/)** · `v0.1.0-alpha` · By JP Hakoluoto
+
+[![Tests](https://github.com/jiidu/dartdog/actions/workflows/test.yml/badge.svg)](https://github.com/jiidu/dartdog/actions/workflows/test.yml)
+[![License: GPLv3](https://img.shields.io/badge/license-GPLv3-f58a1f.svg)](LICENSE)
 
 </div>
 
@@ -23,6 +26,8 @@ Tap in your darts, or let a camera watch the board.
 - **Three games:** X01, Cricket and Around the clock, with legs and sets for 1–8 players
 - **Checkout suggestions:** for example `T15 D20`, updated after every dart
 - **Camera scoring:** finds the board by itself and scores the darts (experimental)
+- **Statistics for each player:** development curves, checkouts, doubles and tips on what to practise,
+  with export to a spreadsheet
 - **Asks when unsure:** if a dart is next to a wire, the camera offers the likely scores to choose from
 - **A caller for the camera:** every dart it sees is read aloud, and so is the score
 - **Easy corrections:** undo, or tap a dart to change it
@@ -31,7 +36,7 @@ Tap in your darts, or let a camera watch the board.
 
 ## Getting started
 
-Requires [Node.js](https://nodejs.org).
+Play at **<https://jiidu.github.io/dartdog/>**, or run it on your own computer. That requires [Node.js](https://nodejs.org).
 
 ```
 npm install
@@ -50,6 +55,19 @@ Open <http://localhost:8080>.
 
 Press **2x** or **3x** before the number for a double or a treble. The numbers turn blue or green, so
 you see what you are about to enter.
+
+## Statistics
+
+<p align="center">
+  <img src="docs/statistics.png" width="300" alt="Practice tips, figures and the development curve of a player, with example data" />
+</p>
+
+Every match is saved on the device under the names of the players. _Statistics_ on the first page shows
+the averages, the best turns and legs, and how often each double is hit, with a curve that follows
+the latest five matches. The tips appear once there are enough darts to tell skill from luck.
+
+Clearing the data of the browser also removes the statistics. _Export_ saves them as a spreadsheet (CSV),
+or as JSON with every dart.
 
 ## Camera scoring
 
@@ -95,11 +113,11 @@ shadows, coloured walls and different lights.
 
 | 660 darts, camera to the side or above                  | Result     |
 | ------------------------------------------------------- | ---------- |
-| Right at once                                           | 92 %       |
-| Asked for confirmation                                  | 34 %       |
+| Right at once                                           | 92%        |
+| Asked for confirmation                                  | 34%        |
 | Wrong without asking                                    | 1 dart     |
 | Typical error of the point (median in each scene)       | 0.6–2.2 mm |
-| Straight from the front, not advised (60 further darts) | 53 % right |
+| Straight from the front, not advised (60 further darts) | 53% right  |
 
 One camera cannot see a point that is hidden behind another dart, so some corrections by hand are
 still to be expected.
@@ -108,8 +126,7 @@ Browsers allow the camera only on `localhost` or over HTTPS.
 
 ## Installing the app
 
-DartDog has to be published on an HTTPS address first. Any static file host will do, because there is
-no build step. Then open the address and:
+Open <https://jiidu.github.io/dartdog/> and:
 
 - **Android, Windows, Linux (Chrome, Edge):** choose _Install app_ in the browser menu
 - **iPhone, iPad (Safari):** choose Share → _Add to Home Screen_
@@ -128,7 +145,20 @@ npm run format
 
 - `js/match.js` replays a match from its list of darts; `js/games/` has the rules of each game
 - `js/vision/` detects darts and does not depend on the page, apart from `camera.js`
+- `js/stats/` saves the matches and calculates the statistics and tips
 - `js/views/` draws the page
 - `service-worker.js` keeps a copy of the files listed in it for offline use
 
-The Barlow Condensed font in `fonts/` is licensed under the SIL Open Font License.
+## Contributing
+
+Bug reports and pull requests are welcome, above all about darts on real boards. See
+[CONTRIBUTING.md](CONTRIBUTING.md), and [SECURITY.md](SECURITY.md) for vulnerabilities.
+
+## License
+
+DartDog by JP Hakoluoto, copyright 2026, is free software under the [GNU GPLv3](LICENSE). You may use,
+change and share it, also commercially, as long as versions that you share stay under the same license
+with their source code available, and keep the attribution **DartDog by JP Hakoluoto** with a link to
+this project. The exact terms are in [NOTICE.md](NOTICE.md).
+
+The Barlow Condensed font in `fonts/` is licensed under the [SIL Open Font License](fonts/OFL.txt).

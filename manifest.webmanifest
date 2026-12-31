@@ -1,7 +1,8 @@
 {
   "name": "DartDog",
   "short_name": "DartDog",
-  "description": "Darts scoreboard with optional camera scoring",
+  "description": "Free darts scoreboard with automatic camera scoring, checkout suggestions and statistics",
+  "categories": ["sports", "games", "utilities"],
   "lang": "en",
   "start_url": "./",
   "scope": "./",
