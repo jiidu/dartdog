@@ -8,7 +8,7 @@
 A free, open source darts scoreboard for phones, tablets and computers.<br />
 Tap in your darts, or let a camera watch the board.
 
-**[Play now](https://jiidu.github.io/dartdog/)** · `v0.1.2-alpha` · By JP Hakoluoto
+**[Play now](https://jiidu.github.io/dartdog/)** · `v0.1.3-alpha` · By JP Hakoluoto
 
 [![Tests](https://github.com/jiidu/dartdog/actions/workflows/test.yml/badge.svg)](https://github.com/jiidu/dartdog/actions/workflows/test.yml)
 [![License: GPLv3](https://img.shields.io/badge/license-GPLv3-f58a1f.svg)](LICENSE)
@@ -193,24 +193,28 @@ What was changed, in order, and what it did. More than **4,600 darts** have been
 photorealistic, and 580 darts in real photos have been tried. The steps use different darts, so compare only the
 numbers of the same row.
 
-| Version         | Change                                                                                                                                                                 | Darts              | Before | After |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ | ------ | ----- |
-| 0.1.0-alpha     | First camera scoring: two pictures are compared, and the board is marked by hand                                                                                       | –                  | –      | –     |
-| 0.1.0-alpha     | The board is found automatically from its red and green rings                                                                                                          | –                  | –      | –     |
-| 0.1.0-alpha     | The point is found from the angle of the camera and the axis of the dart; asks when unsure                                                                             | –                  | –      | –     |
-| 0.1.0-alpha     | Trembling pictures are steadied, a bumped camera finds the board again, a more exact axis                                                                              | 180 drawn          | 56%    | 86%   |
-| 0.1.0-alpha     | The same version with new darts                                                                                                                                        | 720 drawn          | –      | 85%   |
-| **0.1.1-alpha** | The whole dart is recognised: its wide flight tells the direction, even when the dart leans                                                                            | 58 real photos     | 45%    | 81%   |
-|                 | The same change with photos that were not used for tuning                                                                                                              | 75 real photos     | 53%    | 72%   |
-|                 | The same change with photorealistic pictures                                                                                                                           | 75 photorealistic  | 84%    | 87%   |
-|                 | The same change with drawn pictures                                                                                                                                    | 467 drawn          | 89%    | 89%   |
-| **0.1.2-alpha** | Learned from real photos: the tail is usually higher than the point, a dart cannot look longer than it is, and the piece with the most change on the board is the dart | 207 real, new days | 43%    | 72%   |
-|                 | Of the same darts, wrong without asking                                                                                                                                | 207 real, new days | 40%    | 14%   |
-|                 | The same change with photorealistic pictures                                                                                                                           | 197 photorealistic | 91%    | 92%   |
-|                 | The same change with drawn pictures, where the darts are straighter than in reality                                                                                    | 467 drawn          | 89%    | 87%   |
-|                 | The same change with another camera nearly straight in front, which is not advised                                                                                     | 51 real, other set | 31%    | 35%   |
-| _Being tested_  | A model of the whole dart gives the probability of every place of the point                                                                                            | 467 drawn          | 89%    | 92%   |
-| _Being tested_  | The same model with the shadow as a second measurement: it starts where the point is                                                                                   | 75 photorealistic  | 84%    | 88%   |
+| Version         | Change                                                                                                                                                                 | Darts                     | Before | After  |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- | ------ | ------ |
+| 0.1.0-alpha     | First camera scoring: two pictures are compared, and the board is marked by hand                                                                                       | –                         | –      | –      |
+| 0.1.0-alpha     | The board is found automatically from its red and green rings                                                                                                          | –                         | –      | –      |
+| 0.1.0-alpha     | The point is found from the angle of the camera and the axis of the dart; asks when unsure                                                                             | –                         | –      | –      |
+| 0.1.0-alpha     | Trembling pictures are steadied, a bumped camera finds the board again, a more exact axis                                                                              | 180 drawn                 | 56%    | 86%    |
+| 0.1.0-alpha     | The same version with new darts                                                                                                                                        | 720 drawn                 | –      | 85%    |
+| **0.1.1-alpha** | The whole dart is recognised: its wide flight tells the direction, even when the dart leans                                                                            | 58 real photos            | 45%    | 81%    |
+|                 | The same change with photos that were not used for tuning                                                                                                              | 75 real photos            | 53%    | 72%    |
+|                 | The same change with photorealistic pictures                                                                                                                           | 75 photorealistic         | 84%    | 87%    |
+|                 | The same change with drawn pictures                                                                                                                                    | 467 drawn                 | 89%    | 89%    |
+| **0.1.2-alpha** | Learned from real photos: the tail is usually higher than the point, a dart cannot look longer than it is, and the piece with the most change on the board is the dart | 207 real, new days        | 43%    | 72%    |
+|                 | Of the same darts, wrong without asking                                                                                                                                | 207 real, new days        | 40%    | 14%    |
+|                 | The same change with photorealistic pictures                                                                                                                           | 197 photorealistic        | 91%    | 92%    |
+|                 | The same change with drawn pictures, where the darts are straighter than in reality                                                                                    | 467 drawn                 | 89%    | 87%    |
+|                 | The same change with another camera nearly straight in front, which is not advised                                                                                     | 51 real, other set        | 31%    | 35%    |
+| **0.1.3-alpha** | A model of the whole dart gives the probability of every place of the point, and DartDog asks when two fields are likely                                               | 467 drawn                 | 87%    | 90%    |
+|                 | Of the same darts, those that DartDog asks about                                                                                                                       | 467 drawn                 | 30%    | 24%    |
+|                 | Black points in black fields                                                                                                                                           | 128 drawn                 | 84%    | 86%    |
+|                 | The same change with photorealistic pictures; wrong without asking 7 before, 3 after                                                                                   | 197 photorealistic        | 92%    | 93%    |
+|                 | The same change with real photos; asks about 42% of them, 35% before                                                                                                   | 158 real, days kept apart | 73%    | 75%    |
+| _Left out_      | The crossing of the shadow and the dart as a second measurement of the point: no gain after the model of the whole dart, and worse with some real photos               | 137 real photos           | 77%    | 73–77% |
 
 The 207 real darts are from days that were kept apart while improving, except that ten darts that were not
 noticed at all were used to find out why. One of the 207 is still not noticed. Real photos are still clearly harder than simulated ones,
@@ -240,9 +244,11 @@ This is the hardest case, and it is **not fully solved**. A black point in front
 changes almost nothing in the picture, so the dart seems to end where its barrel begins, about 30 mm
 too early.
 
-- **What helps now:** a much weaker change is enough along the line of the dart than elsewhere,
-  because a dart is known to be there. If the dart still looks too short, the point is measured back
-  from the end of the flight with the usual length of a dart, and DartDog asks.
+- **What helps now:** DartDog compares the picture with a model of a whole dart. Every place of the
+  point and every length of it gets a probability from the colours, the width of the barrel and the
+  usual lengths of darts. A point that ought to show on its field, but does not, is unlikely to be
+  there: that rules out the bright fields. When two fields are still likely, DartDog asks.
+- **How much it helps:** 84% → 86% right with 128 simulated black points in black fields.
 - **What did not help:** noticing that the dart ends thick, and adding the usual length of a point. It
   corrected some darts and spoiled as many others, because shadows also make the end look thick. The
   result was no better (86–87% right with and without it), so it was left out.
@@ -262,7 +268,7 @@ Open <https://jiidu.github.io/dartdog/> and:
 ## Development
 
 The current version is an alpha. Raise the version in `package.json` and `js/version.js` for every
-release: 0.1.0-alpha, 0.1.1-alpha, 0.1.2-alpha and so on.
+release: 0.1.0-alpha, 0.1.1-alpha and so on.
 
 ```
 npm test                          # game rules and dart detection
