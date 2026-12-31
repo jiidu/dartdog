@@ -11,7 +11,7 @@ export function createHeader(actionButton = null) {
       'div',
       {},
       h('h1', {}, 'DartDog'),
-      h('p', { class: 'version' }, `v${VERSION} by ${AUTHOR}`),
+      h('p', { class: 'version' }, `v${VERSION} By ${AUTHOR}`),
     ),
     actionButton,
   );

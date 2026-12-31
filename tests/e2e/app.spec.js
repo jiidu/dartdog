@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { polarToPoint } from '../../js/board.js';
-import { VERSION } from '../../js/version.js';
+import { AUTHOR, VERSION } from '../../js/version.js';
 import { CALIBRATION_MARKS } from '../../js/vision/calibration.js';
 
 const score = (page, name) =>
@@ -21,7 +21,7 @@ test('scoring by hand, correction, undo and reload', async ({ page }) => {
   page.on('pageerror', (error) => errors.push(error.message));
   await startGame(page, 'Matti', 'Liisa');
 
-  await expect(page.locator('.app-header')).toContainText(`v${VERSION} by jiidu`);
+  await expect(page.locator('.app-header')).toContainText(`v${VERSION} By ${AUTHOR}`);
   await press(page, '3x');
   await press(page, '20');
   await press(page, '5');

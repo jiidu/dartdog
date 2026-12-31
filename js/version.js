@@ -1,3 +1,3 @@
 /** Shown in the header. A unit test checks that package.json has the same version. */
 export const VERSION = '0.1.0-alpha';
-export const AUTHOR = 'jiidu';
+export const AUTHOR = 'JP Hakoluoto';
