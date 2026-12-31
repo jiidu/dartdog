@@ -30,8 +30,27 @@ const MAIN_PIECE_RADIUS_MM = 200;
 const STRONG_CHANGE = 60;
 /** Loose pieces may be parts of the dart or noise, so they count less than the main piece. */
 const LOOSE_PIECE_WEIGHT = 0.5;
-/** Loose pieces further than this from the rest of the dart are not a part of it. */
-const LARGEST_GAP_MM = 60;
+/**
+ * Loose pieces further than this from the rest of the dart are not a part of it. A longer gap also
+ * joins noise behind the tail, which makes the dart look too long, and a shorter one may lose the
+ * tail when the middle does not show. So the dart is read with both, and the weights tell how likely
+ * each is right.
+ */
+const GAPS = [
+  { largestMm: 20, weight: 0.6 },
+  { largestMm: 60, weight: 0.4 },
+];
+/** Readings nearer to each other than this are the same. */
+const SAME_READING_PIXELS = 3;
+/**
+ * Another direction is read too when it is supported nearly as well as the best one. Its weight
+ * grows from the smallest to a half when the support becomes equal.
+ */
+const OTHER_DIRECTION = {
+  minTurn: (25 * Math.PI) / 180,
+  minSupport: 0.9,
+  weight: { min: 0.15, max: 0.5 },
+};
 /** How much it counts that the wide flight is at the far end of the line and not at the point. */
 const FLIGHT_GAIN = 0.6;
 /** How far from the line a flight is seen, in millimetres: wider than any barrel. */
@@ -42,7 +61,7 @@ const MIN_HALF_BARREL_PIXELS = 1.5;
 const LINE_TRIALS = 300;
 const MAX_SAMPLES = 700;
 /** A line at the largest allowed lean needs this much more support than a straight one. */
-const LEAN_PENALTY = 0.35;
+const LEAN_PENALTY = 0.5;
 /** The point must show in this share of the stretch next to it; a lone change is noise. */
 const SUPPORT_MM = 10;
 const MIN_SUPPORT = 0.55;
@@ -104,8 +123,8 @@ export function findTip(groups, evidence, view) {
     maxLean: largestLean(length / (DART_LENGTH_MM * scale)),
     longest: longestInPicture(view, base),
   };
-  const axis = fitAxis(pixels, expected, scale);
-  if (!axis) {
+  const lines = likelyLines(pixels, expected, scale);
+  if (lines.length === 0) {
     const tip = {
       x: middle.x - vector.x * CENTRE_SHARE,
       y: middle.y - vector.y * CENTRE_SHARE,
@@ -113,6 +132,17 @@ export function findTip(groups, evidence, view) {
     const direction = { x: vector.x / length, y: vector.y / length };
     return uncertainTip(tip, direction, hiddenError(scale));
   }
+  const read = (line, { largestMm }) =>
+    readDart(fitAxis(line, pixels, expected, scale, largestMm), pixels, evidence, view);
+  const [first, second] =
+    lines.length > 1
+      ? lines.map(({ line, weight }) => ({ weight, reading: read(line, GAPS[0]) }))
+      : GAPS.map((gap) => ({ weight: gap.weight, reading: read(lines[0].line, gap) }));
+  return combine(first, second);
+}
+
+/** Finds the point on the axis of the dart. */
+function readDart(axis, pixels, evidence, view) {
   const seenTip = likelyTip(axis, evidence, view);
   const refined = refineAxis(axis, seenTip, evidence, view);
   const tip = pointOn(refined, along(refined, seenTip));
@@ -131,6 +161,32 @@ export function findTip(groups, evidence, view) {
   const isPlausible = share > PLAUSIBLE_LENGTH.min && share < PLAUSIBLE_LENGTH.max;
   const error = isPlausible ? CLEAR_ERROR : ODD_LENGTH_ERROR;
   return uncertainTip(tip, refined.direction, error);
+}
+
+/** One result from two readings of the same dart; the first one is the likelier. */
+function combine(first, second) {
+  const { tip } = first.reading;
+  const other = second.reading.tip;
+  if (Math.hypot(tip.x - other.x, tip.y - other.y) < SAME_READING_PIXELS) {
+    return first.reading;
+  }
+  const places = [first, second].flatMap(({ reading, weight }) =>
+    placesOf(reading).map((place) => ({ ...place, weight: place.weight * weight })),
+  );
+  return { tip, alternatives: [], places };
+}
+
+function placesOf({ tip, alternatives, places }) {
+  /** The best guess counts as much as all the others together. */
+  const TIP_WEIGHT = 0.5;
+  if (places) {
+    return places;
+  }
+  const weight = (1 - TIP_WEIGHT) / alternatives.length;
+  return [
+    { ...tip, weight: TIP_WEIGHT },
+    ...alternatives.map((alternative) => ({ ...alternative, weight })),
+  ];
 }
 
 /** The places of the model and the place where the point is seen, spread a little to the sides. */
@@ -388,37 +444,75 @@ function pixelsPerMm({ lift }, base) {
   return Math.max(across, along) / STEP_MM;
 }
 
-/** Line with the most pixels close to it, among those that lean as a dart can. */
-function fitAxis(pixels, expected, scale) {
-  const halfWidth = Math.max(MIN_HALF_BARREL_PIXELS, HALF_BARREL_MM * scale);
+/**
+ * The line with the most pixels close to it, among those that lean as a dart can, as
+ * [{ line, weight }]. There are two when another direction is nearly as good.
+ */
+function likelyLines(pixels, expected, scale) {
+  const halfWidth = halfBarrel(scale);
   const random = createRandom();
   const every = Math.ceil(pixels.length / MAX_SAMPLES);
   const samples = pixels.filter((_, index) => index % every === 0);
-  let best = null;
+  const candidates = [];
   for (let trial = 0; trial < LINE_TRIALS; trial += 1) {
     const a = samples[Math.floor(random() * samples.length)];
     const b = samples[Math.floor(random() * samples.length)];
     for (const line of linesThrough(a, b, expected)) {
-      const support = lineSupport(line, samples, halfWidth, expected);
-      if (!best || support > best.support) {
-        best = { line, support };
-      }
+      candidates.push({ line, support: lineSupport(line, samples, halfWidth, expected) });
     }
   }
-  if (!best) {
-    return null;
+  if (candidates.length === 0) {
+    return [];
   }
-  const inliers = pixels.filter(
-    (pixel) => Math.abs(across(best.line, pixel)) <= halfWidth,
+  const best = mostSupported(candidates);
+  const { minTurn, minSupport, weight } = OTHER_DIRECTION;
+  const other = mostSupported(
+    candidates.filter(({ line }) => turnBetween(line, best.line) > minTurn),
   );
-  const { x, y } = best.line.direction;
+  const share = other ? other.support / best.support : 0;
+  if (share <= minSupport) {
+    return [{ line: best.line, weight: 1 }];
+  }
+  const otherWeight = Math.min(
+    weight.max,
+    weight.min + (weight.max * (share - minSupport)) / (1 - minSupport),
+  );
+  return [
+    { line: best.line, weight: 1 - otherWeight },
+    { line: other.line, weight: otherWeight },
+  ];
+}
+
+function mostSupported(candidates) {
+  return candidates.reduce(
+    (best, candidate) =>
+      best === null || candidate.support > best.support ? candidate : best,
+    null,
+  );
+}
+
+function turnBetween({ direction: a }, { direction: b }) {
+  return Math.acos(Math.min(1, Math.max(-1, a.x * b.x + a.y * b.y)));
+}
+
+function halfBarrel(scale) {
+  return Math.max(MIN_HALF_BARREL_PIXELS, HALF_BARREL_MM * scale);
+}
+
+/** The axis of the dart near this line, and the ends of the dart on it. */
+function fitAxis(roughLine, pixels, expected, scale, largestGapMm) {
+  const halfWidth = halfBarrel(scale);
+  const inliers = pixels.filter(
+    (pixel) => Math.abs(across(roughLine, pixel)) <= halfWidth,
+  );
+  const { x, y } = roughLine.direction;
   const found = { angle: Math.atan2(y, x), maxLean: expected.maxLean };
-  const near = inOneDart(inliers, best.line, expected.longest);
-  const line = barrelLine(near, principalLine(near, found) ?? best.line, found);
+  const near = inOneDart(inliers, roughLine, expected.longest);
+  const line = barrelLine(near, principalLine(near, found) ?? roughLine, found);
   const { first, last } = connectedEnds(
     inOneDart(inliers, line, expected.longest),
     line,
-    LARGEST_GAP_MM * scale,
+    largestGapMm * scale,
   );
   return {
     ...line,
