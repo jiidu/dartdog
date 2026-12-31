@@ -77,7 +77,7 @@ async function simulate({ sceneName, visits, seed, jsFolders }) {
         studio.moveCamera(createCamera(bumpedPlace));
         show(studio.draw(darts, { offset }), FRAMES_AFTER_BUMP);
       }
-      darts.push({ ...kit, ...randomThrow(random, aim, conditions.spread) });
+      darts.push({ ...kit, ...randomThrow(random, aim, conditions) });
       offset = {
         x: offset.x + random.normal(conditions.shake),
         y: offset.y + random.normal(conditions.shake),
@@ -156,14 +156,18 @@ function randomKit(random) {
   };
 }
 
-function randomThrow(random, aim, spread) {
+function randomThrow(random, aim, { spread, lean }) {
   let x;
   let y;
   do {
     x = aim.x + random.normal(spread);
     y = aim.y + random.normal(spread);
   } while (Math.hypot(x, y) > RADIUS.doubleOuter);
-  return { x, y, lean: { x: random.normal(0.08), y: -0.1 + random.normal(0.08) } };
+  return {
+    x,
+    y,
+    lean: { x: random.normal(lean.spread), y: lean.up + random.normal(lean.spread) },
+  };
 }
 
 function compare(dart, order, event, studio) {

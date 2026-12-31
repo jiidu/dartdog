@@ -32,6 +32,8 @@ export const DEFAULTS = {
   bump: { degrees: 0, mm: 0 },
   /** Standard deviation of the throws around the aim, in millimetres. */
   spread: 26,
+  /** How far aside the tail is, as a share of the length: flights are usually a little up. */
+  lean: { up: -0.1, spread: 0.08 },
   wall: () => [150, 145, 138],
 };
 
@@ -78,6 +80,10 @@ export const SCENES = {
   'side and above': { yaw: -40, pitch: 28 },
   far: { yaw: 45, distance: 1000 },
   'tight groups': { yaw: 45, spread: 9 },
+  'touching darts': { yaw: 50, spread: 4 },
+  'hanging darts': { yaw: 45, lean: { up: 0.45, spread: 0.15 } },
+  'darts in all directions': { yaw: -50, lean: { up: 0, spread: 0.3 } },
+  'nearly from the front': { yaw: 22 },
   'dim and noisy': { yaw: 45, light: 0.45, noise: 9 },
   'strong shadows': { yaw: -45, shadow: 0.5 },
   'soft picture': { yaw: 50, softness: 1.4 },
