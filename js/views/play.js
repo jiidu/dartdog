@@ -1,5 +1,11 @@
 import { dartCall, visitCall } from '../announcer.js';
-import { hitLabel, hitValue } from '../board.js';
+import { MISS, hitLabel, hitValue } from '../board.js';
+import {
+  fallenDart,
+  openQuestions,
+  uncertainDart,
+  unseenDarts,
+} from '../camera-questions.js';
 import {
   DARTS_PER_VISIT,
   addDart,
@@ -9,17 +15,10 @@ import {
   replay,
   undoDart,
 } from '../match.js';
-import {
-  areSoundsMuted,
-  muteSounds,
-  playHit,
-  playMiss,
-  playNotRecognised,
-  say,
-} from '../sound.js';
+import { playHit, playMiss, playNotRecognised, say } from '../sound.js';
 import { keepScreenOn } from '../wake-lock.js';
 import { createCameraPanel } from './camera-panel.js';
-import { h, setChildren, withIcon } from './dom.js';
+import { h, setChildren } from './dom.js';
 import { createHeader } from './header.js';
 import { createBoardInput, createNumberPad } from './score-input.js';
 import { renderScoreboard } from './scoreboard.js';
@@ -27,32 +26,76 @@ import { renderScoreboard } from './scoreboard.js';
 export function createPlayView({ initialMatch, onChange, onRematch, onExit }) {
   let match = initialMatch;
   let correctedDart = null;
+  let questions = [];
+  /** Indexes in the match of the darts that the camera sees in the board, in its own order. */
+  let seenDarts = [];
 
   const summary = h('div', { class: 'summary' });
   const camera = createCameraPanel({
-    onDart(hit) {
-      throwDart(hit);
-      // The players look at the board, not at the screen, so tell what the camera saw.
-      if (replay(match).visit.hits.length > 0) {
-        say(dartCall(hit));
+    onDart(hit, options) {
+      const isMatchOver = replay(match).winner !== null;
+      if (isMatchOver) {
+        return;
       }
+      const position = match.darts.length;
+      const question = uncertainDart(position, options);
+      seenDarts.push(position);
+      questions.push(...(question ? [question] : []));
+      update(addDart(match, hit));
+      announceDart(hit, question);
+    },
+    onFallen(index) {
+      const [position] = seenDarts.splice(index, 1);
+      const visit = correctableVisit(replay(match));
+      const hit = visit?.hits[position - visit.firstDart];
+      if (!hit) {
+        return;
+      }
+      // A dart must stay in the board until it is pulled out, or it scores nothing.
+      questions = questions.filter((question) => question.position !== position);
+      questions.push(fallenDart(position, hit));
+      update(correctDart(match, position - visit.firstDart, MISS));
+      playMiss();
+      say(`${dartCall(hit)} fell out`);
     },
     onTakeout() {
+      seenDarts = [];
       // Darts that never reached the board are not seen, so the rest of the visit is misses.
       if (replay(match).visit.hits.length > 0) {
+        const seenCount = match.darts.length;
+        const ended = endVisitWithMisses(match);
+        const unseen = ended.darts.map((_, position) => position).slice(seenCount);
+        questions.push(...unseenDarts(unseen));
+        update(ended);
         playNotRecognised();
-        endVisit();
+        say(visitCall(replay(match)));
       }
     },
     onBlocked: playNotRecognised,
   });
 
-  const undoButton = actionButton(withIcon('↩️', 'Undo'), () => update(undoDart(match)));
-  const endVisitButton = actionButton(withIcon('⏭️', 'End turn'), endVisit);
-  const soundButton = actionButton('', () => {
-    muteSounds(!areSoundsMuted());
-    renderSoundButton();
-  });
+  /**
+   * Only darts seen by the camera make a sound: the players look at the board and not at the
+   * screen. When scoring by hand the sounds would only disturb the one who throws.
+   */
+  function announceDart(hit, question) {
+    if (hit.sector === 0) {
+      playMiss();
+    } else {
+      playHit(hit);
+    }
+    const state = replay(match);
+    const isVisitOver = state.visit.hits.length === 0;
+    const call = question
+      ? `${question.options.map(dartCall).join(', or ')}?`
+      : dartCall(hit);
+    say(isVisitOver ? `${call}. ${visitCall(state)}` : call);
+  }
+
+  const undoButton = actionButton('Undo', () => update(undoDart(match)));
+  const endVisitButton = actionButton('End turn', () =>
+    update(endVisitWithMisses(match)),
+  );
   const exitButton = actionButton('End game', () => {
     const isUnfinished = match.darts.length > 0 && replay(match).winner === null;
     if (!isUnfinished || window.confirm('End the unfinished game?')) {
@@ -60,44 +103,24 @@ export function createPlayView({ initialMatch, onChange, onRematch, onExit }) {
     }
   });
 
+  function answer(question, hit) {
+    questions = questions.filter((other) => other !== question);
+    const visit = correctableVisit(replay(match));
+    update(correctDart(match, question.position - visit.firstDart, hit));
+  }
+
   function enterHit(hit) {
-    if (correctedDart === null) {
-      throwDart(hit);
-    } else {
-      update(correctDart(match, correctedDart, hit));
+    if (correctedDart !== null) {
+      const { firstDart } = correctableVisit(replay(match));
+      questions = questions.filter(
+        ({ position }) => position !== firstDart + correctedDart,
+      );
     }
-  }
-
-  function throwDart(hit) {
-    if (replay(match).winner !== null) {
-      return;
-    }
-    if (hit.sector === 0) {
-      playMiss();
-    } else {
-      playHit(hit);
-    }
-    update(addDart(match, hit));
-    announceFinishedVisit();
-  }
-
-  function endVisit() {
-    update(endVisitWithMisses(match));
-    announceFinishedVisit();
-  }
-
-  function announceFinishedVisit() {
-    const state = replay(match);
-    if (state.visit.hits.length === 0) {
-      say(visitCall(state));
-    }
-  }
-
-  function renderSoundButton() {
-    const label = areSoundsMuted()
-      ? withIcon('🔇', 'Sound off')
-      : withIcon('🔊', 'Sound on');
-    setChildren(soundButton, label);
+    update(
+      correctedDart === null
+        ? addDart(match, hit)
+        : correctDart(match, correctedDart, hit),
+    );
   }
 
   function update(nextMatch) {
@@ -114,12 +137,18 @@ export function createPlayView({ initialMatch, onChange, onRematch, onExit }) {
 
   function render() {
     const state = replay(match);
-    summary.replaceChildren(
+    const visit = correctableVisit(state);
+    questions = openQuestions(questions, visit);
+    setChildren(summary, [
       renderScoreboard(state),
       state.winner === null
         ? renderVisit(state, correctedDart, selectForCorrection)
         : renderWinner(state, onRematch),
-    );
+      questions.length > 0 &&
+        renderQuestion(questions[0], answer, () =>
+          selectForCorrection(questions[0].position - visit.firstDart),
+        ),
+    ]);
     undoButton.disabled = match.darts.length === 0;
     endVisitButton.disabled = state.winner !== null;
     camera.setVisitOpen(state.visit.hits.length > 0);
@@ -127,7 +156,6 @@ export function createPlayView({ initialMatch, onChange, onRematch, onExit }) {
 
   const letScreenSleep = keepScreenOn();
   render();
-  renderSoundButton();
   return {
     element: h(
       'main',
@@ -138,11 +166,11 @@ export function createPlayView({ initialMatch, onChange, onRematch, onExit }) {
         'div',
         { class: 'controls' },
         createNumberPad(enterHit),
-        h('div', { class: 'pad-row actions' }, undoButton, endVisitButton, soundButton),
+        h('div', { class: 'pad-row actions' }, undoButton, endVisitButton),
         h(
           'details',
           {},
-          h('summary', {}, withIcon('👆', 'Score on the board')),
+          h('summary', {}, 'Score on the board'),
           createBoardInput(enterHit),
         ),
         camera.element,
@@ -199,6 +227,26 @@ function renderVisit(state, correctedDart, onSelect) {
   );
 }
 
+function renderQuestion(question, onAnswer, onOther) {
+  return h(
+    'section',
+    { class: 'question', role: 'status' },
+    h('p', {}, question.text),
+    h(
+      'div',
+      { class: 'button-row' },
+      question.options.map((hit) =>
+        h(
+          'button',
+          { type: 'button', onclick: () => onAnswer(question, hit) },
+          hitLabel(hit),
+        ),
+      ),
+      h('button', { type: 'button', onclick: onOther }, 'Other'),
+    ),
+  );
+}
+
 function renderLastVisit(visit, players, correctedDart, onSelect) {
   const result = visit.isBust ? 'bust' : `total ${visitTotal(visit)}`;
   return h(
@@ -232,7 +280,7 @@ function renderWinner(state, onRematch) {
     'section',
     { class: 'visit winner', role: 'status' },
     h('img', { src: 'icons/logo.svg', alt: '' }),
-    h('h3', {}, withIcon('🏆', `${state.players[state.winner].name} wins!`)),
+    h('h3', {}, `${state.players[state.winner].name} wins!`),
     h('button', { type: 'button', class: 'primary', onclick: onRematch }, 'Play again'),
   );
 }

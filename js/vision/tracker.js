@@ -1,7 +1,16 @@
-import { RADIUS, pointToHit } from '../board.js';
+import { RADIUS, pointToHit, rankedHits } from '../board.js';
+import { CALIBRATION_MARKS } from './calibration.js';
+import { createLift } from './camera-pose.js';
 import { findTip } from './dart-shape.js';
-import { project } from './homography.js';
-import { changedPixels, connectedGroups } from './image.js';
+import { homographyFromPoints, project } from './homography.js';
+import {
+  ColorDifference,
+  compareGray,
+  connectedGroups,
+  FrameAverage,
+  toBlurredColor,
+  toBlurredGray,
+} from './image.js';
 
 /**
  * Limits as shares of the watched area. A dart seen from the side covers about one percent
@@ -11,25 +20,58 @@ const MIN_DART_SHARE = 0.0008;
 const MAX_DART_SHARE = 0.08;
 const MOTION_SHARE = 0.0004;
 
+/**
+ * A pixel has changed when it differs by several times the noise of this camera in this light.
+ * The limits cover a perfect picture and one that is too noisy for finding darts.
+ */
+const NOISE_FACTOR = 5;
+const MIN_THRESHOLD = 14;
+const MAX_THRESHOLD = 34;
+/** Weight of the newest frame in the running estimate of the noise. */
+const NOISE_LEARNING = 0.2;
+
 /** Unchanged frames before the picture is trusted: a dart wobbles for a moment on landing. */
 const STILL_FRAMES = 4;
-/** The picture has clearly less dart in it than before, so darts are being pulled out. */
-const REMOVED_SHARE = 0.9;
+/** A dart is gone when this share of the pixels that it changed looks like the empty board. */
+const GONE_SHARE = 0.6;
+/** Only this share of a dart, from the point on, tells if it is there: the flight may drop off. */
+const LASTING_SHARE = 0.55;
+/** Movement over this share of the board is a hand; a falling dart covers much less. */
+const HAND_SHARE = 0.05;
+/** A still picture is examined when it settles and then only now and then, to save power. */
+const FRAMES_BETWEEN_LOOKS = 8;
+/** Pieces this small are noise; the largest ones are the parts of the dart. */
+const MIN_PIECE_PIXELS = 6;
 /** Joins parts of a dart that are separated by a wire or a thin gap. */
 const GROUP_REACH = 2;
 
 /**
  * Follows the board frame by frame. `process` returns an event when something happened:
- * { type: 'dart', hit, tip } or { type: 'takeout' }.
+ * { type: 'dart', hit, options, tip }, { type: 'fallen', index } when a dart drops from the board by
+ * itself, or { type: 'takeout' } when the darts have been pulled out. `options` has more than one hit when
+ * the point is so close to a wire, or so badly seen, that `hit` is only the best guess.
  */
 export class DartTracker {
   constructor({ width, height, boardToFrame, frameToBoard }) {
     this.width = width;
+    this.height = height;
     this.frameToBoard = frameToBoard;
+    this.view = {
+      width,
+      height,
+      frameToBoard,
+      lift: createLift(boardToFrame, width, height),
+    };
     this.region = boardRegion(width, height, frameToBoard, boardToFrame);
+    this.isBoard = new Uint8Array(width * height);
+    this.region.forEach((pixel) => {
+      this.isBoard[pixel] = 1;
+    });
+    this.dartRegion = dartRegion(width, height, this.view);
     this.minDart = this.region.length * MIN_DART_SHARE;
     this.maxDart = this.region.length * MAX_DART_SHARE;
     this.isWaitingTakeout = false;
+    this.average = new FrameAverage(width * height);
     this.reset();
   }
 
@@ -39,14 +81,16 @@ export class DartTracker {
     this.reference = null;
     this.previous = null;
     this.stillFrames = 0;
-    this.dartCount = 0;
-    this.dartPixels = 0;
+    this.threshold = MAX_THRESHOLD;
+    this.noise = null;
+    this.darts = [];
+    this.peakMotion = 0;
     this.isRemoving = false;
     this.status = 'preparing';
   }
 
   get hasDarts() {
-    return this.dartCount > 0;
+    return this.darts.length > 0;
   }
 
   /** While waiting, changes are ignored until the board is empty again. */
@@ -54,60 +98,121 @@ export class DartTracker {
     this.isWaitingTakeout = isWaiting;
   }
 
-  process(image) {
-    const isStill = this.updateStillness(image);
+  /** `rgba` are the pixels of one camera frame. */
+  process(rgba) {
+    const isStill = this.updateStillness(toBlurredGray(rgba, this.width, this.height));
+    if (this.stillFrames === 0) {
+      this.average.clear();
+    }
+    this.average.add(rgba);
     if (!isStill) {
       this.status = this.emptyBoard ? 'moving' : 'preparing';
       return null;
     }
+    if ((this.stillFrames - STILL_FRAMES) % FRAMES_BETWEEN_LOOKS !== 0) {
+      return null;
+    }
+    const image = toBlurredColor(this.average.take(), this.width, this.height);
     if (!this.emptyBoard) {
       this.acceptEmptyBoard(image);
       return null;
     }
-    const dartPixels = changedPixels(image, this.emptyBoard, this.region).length;
-    if (this.hasDarts && dartPixels < this.minDart / 2) {
+    const event = this.examine(image);
+    this.peakMotion = 0;
+    return event;
+  }
+
+  examine(image) {
+    const fromEmpty = new ColorDifference(image, this.emptyBoard, this.region);
+    const isGone = this.darts.map((pixels) => this.isDartGone(pixels, fromEmpty));
+    const goneCount = isGone.filter(Boolean).length;
+    // Darts fall one at a time, so several gone at once were pulled out between two looks.
+    const arePulled = this.peakMotion > HAND_SHARE || goneCount > 1 || this.isRemoving;
+    if (goneCount > 0 && arePulled) {
+      this.isRemoving = true;
+      if (isGone.includes(false)) {
+        this.status = 'takeout';
+        return null;
+      }
       this.acceptEmptyBoard(image);
       return { type: 'takeout' };
     }
-    return this.lookForDart(image, dartPixels);
+    if (goneCount > 0) {
+      return this.forgetFallenDart(image, isGone.lastIndexOf(true));
+    }
+    return this.lookForDart(image, fromEmpty);
   }
 
-  updateStillness(image) {
+  isDartGone(pixels, fromEmpty) {
+    const same = pixels.filter((pixel) => fromEmpty.at(pixel) <= this.threshold).length;
+    return same > pixels.length * GONE_SHARE;
+  }
+
+  forgetFallenDart(image, index) {
+    this.darts.splice(index, 1);
+    this.reference = image;
+    if (!this.hasDarts) {
+      this.acceptEmptyBoard(image);
+    }
+    this.status = 'ready';
+    return { type: 'fallen', index };
+  }
+
+  updateStillness(gray) {
     const { previous } = this;
-    this.previous = image;
+    this.previous = gray;
     if (!previous) {
       return false;
     }
-    const moved = changedPixels(image, previous, this.region).length;
-    this.stillFrames =
-      moved > this.region.length * MOTION_SHARE ? 0 : this.stillFrames + 1;
+    const { changedShare, noise } = compareGray(
+      gray,
+      previous,
+      this.region,
+      this.threshold,
+    );
+    const isMoving = changedShare > MOTION_SHARE;
+    this.stillFrames = isMoving ? 0 : this.stillFrames + 1;
+    this.peakMotion = Math.max(this.peakMotion, changedShare);
+    if (!isMoving) {
+      this.learnNoise(noise);
+    }
     return this.stillFrames >= STILL_FRAMES;
+  }
+
+  learnNoise(noise) {
+    this.noise =
+      this.noise === null ? noise : this.noise + (noise - this.noise) * NOISE_LEARNING;
+    this.threshold = Math.min(
+      MAX_THRESHOLD,
+      Math.max(MIN_THRESHOLD, this.noise * NOISE_FACTOR),
+    );
+  }
+
+  compare(image, reference) {
+    const difference = new ColorDifference(image, reference, this.region);
+    return { difference, pixels: difference.changedPixels(this.region, this.threshold) };
   }
 
   acceptEmptyBoard(image) {
     this.emptyBoard = image;
     this.reference = image;
-    this.dartCount = 0;
-    this.dartPixels = 0;
+    this.darts = [];
     this.isRemoving = false;
     this.status = 'ready';
   }
 
-  lookForDart(image, dartPixels) {
-    if (this.hasDarts && dartPixels < this.dartPixels * REMOVED_SHARE) {
-      this.isRemoving = true;
-    }
+  lookForDart(image, fromEmpty) {
     if (this.isRemoving || (this.isWaitingTakeout && this.hasDarts)) {
       this.status = 'takeout';
       return null;
     }
-    const changed = changedPixels(image, this.reference, this.region);
+    const { difference, pixels: changed } = this.compare(image, this.reference);
     if (changed.length > this.maxDart) {
       this.status = 'blocked';
       return null;
     }
     this.status = 'ready';
-    const groups = connectedGroups(changed, this.width, GROUP_REACH);
+    const groups = this.dartGroups(difference, fromEmpty);
     if (groups.length === 0 || groups[0].length < this.minDart) {
       if (!this.hasDarts) {
         // Follow slow changes in the light.
@@ -115,12 +220,63 @@ export class DartTracker {
       }
       return null;
     }
+    const pieces = groups.filter((group) => group.length >= MIN_PIECE_PIXELS);
+    const evidence = { difference, threshold: this.threshold };
+    const { tip, alternatives } = findTip(pieces, evidence, this.view);
     this.reference = image;
-    this.dartCount += 1;
-    this.dartPixels = dartPixels;
-    const tip = findTip(groups);
-    return { type: 'dart', tip, hit: pointToHit(project(this.frameToBoard, tip)) };
+    this.darts.push(this.lastingPixels(pieces.flat(), tip));
+    const toBoard = (point) => project(this.frameToBoard, point);
+    return {
+      type: 'dart',
+      tip,
+      hit: pointToHit(toBoard(tip)),
+      options: rankedHits([tip, ...alternatives].map(toBoard)),
+    };
   }
+
+  lastingPixels(pixels, tip) {
+    const distances = pixels.map(({ x, y }) => Math.hypot(x - tip.x, y - tip.y));
+    const farthest = distances.reduce((a, b) => Math.max(a, b), 0);
+    return pixels
+      .filter((_, index) => distances[index] < farthest * LASTING_SHARE)
+      .map(({ x, y }) => y * this.width + x);
+  }
+
+  /** Changed areas, starting from the largest one that touches the board. */
+  dartGroups(difference, fromEmpty) {
+    const changed = difference
+      .changedPixels(this.dartRegion, this.threshold)
+      // Where the empty board shows again, an earlier dart has lost its flight or moved.
+      .filter((pixel) => fromEmpty.at(pixel) > this.threshold);
+    const groups = connectedGroups(changed, this.width, GROUP_REACH);
+    const main = groups.findIndex((group) =>
+      group.some(({ x, y }) => this.isBoard[y * this.width + x] === 1),
+    );
+    return main === -1
+      ? []
+      : [groups[main], ...groups.filter((_, index) => index !== main)];
+  }
+}
+
+/**
+ * Pixels where a dart in the scoring area can be seen. From the side the flights show far outside
+ * the board. People may move there too, so only the board itself is watched for movement.
+ */
+function dartRegion(width, height, { lift }) {
+  const HEIGHTS_MM = [0, 30, 60, 90, 120, 150];
+  const marks = CALIBRATION_MARKS.map((mark) => mark.board);
+  const isInRegion = new Uint8Array(width * height);
+  for (const heightMm of HEIGHTS_MM) {
+    const lifted = marks.map((mark) => lift(mark, heightMm));
+    const toPlane = homographyFromPoints(lifted, marks);
+    const fromPlane = homographyFromPoints(marks, lifted);
+    if (toPlane && fromPlane) {
+      boardRegion(width, height, toPlane, fromPlane).forEach((pixel) => {
+        isInRegion[pixel] = 1;
+      });
+    }
+  }
+  return Uint32Array.from(isInRegion.keys()).filter((pixel) => isInRegion[pixel] === 1);
 }
 
 /** Pixel indices inside the physical board, so that movement around it is ignored. */

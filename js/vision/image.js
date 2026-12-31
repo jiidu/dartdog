@@ -1,9 +1,47 @@
-/** Small grey-scale image helpers. An image is a Uint8Array of width * height pixels. */
+/** Image helpers. Colour images are RGBA bytes, like the pixels of a canvas. */
 
-/** Grey levels a pixel must differ by; above camera noise, below a dart's contrast. */
-const CHANGE_THRESHOLD = 28;
+const CHANNELS = 4;
+const COLORS = [0, 1, 2];
 
-/** Converts RGBA pixels to grey and blurs 3 x 3 to suppress sensor noise. */
+/** A shadow keeps the colour and at least this share of the brightness. */
+const DARKEST_SHADOW = 0.42;
+/** How much the darkening may differ between the colour channels of a shadow. */
+const SHADOW_COLOR_TOLERANCE = 0.09;
+/** On darker surfaces than this a shadow cannot be told from other small changes. */
+const MIN_SHADED_LEVEL = 45;
+
+/** Average of several frames of a still scene: less noise, so weaker changes can be seen. */
+export class FrameAverage {
+  constructor(pixelCount) {
+    this.sums = new Uint16Array(pixelCount * CHANNELS);
+    this.clear();
+  }
+
+  clear() {
+    this.sums.fill(0);
+    this.count = 0;
+  }
+
+  add(rgba) {
+    for (let i = 0; i < rgba.length; i += 1) {
+      this.sums[i] += rgba[i];
+    }
+    this.count += 1;
+  }
+
+  /** Returns the average and starts a new one. */
+  take() {
+    const { count } = this;
+    const average = new Uint8Array(this.sums.length);
+    for (let i = 0; i < average.length; i += 1) {
+      average[i] = this.sums[i] / count;
+    }
+    this.clear();
+    return average;
+  }
+}
+
+/** Grey picture for noticing movement: fast, because it is made of every frame. */
 export function toBlurredGray(rgba, width, height) {
   const gray = new Uint8Array(width * height);
   for (let i = 0; i < gray.length; i += 1) {
@@ -11,44 +49,112 @@ export function toBlurredGray(rgba, width, height) {
     gray[i] = (rgba[i * 4] * 77 + rgba[i * 4 + 1] * 150 + rgba[i * 4 + 2] * 29) >> 8;
   }
   const blurred = gray.slice();
-  const columnSum = (i) => gray[i - width] + gray[i] + gray[i + width];
+  blurPlane(gray, blurred, width, height, 1, 0);
+  return blurred;
+}
+
+/** Colour picture for finding darts: a red flight can be as dark as the black behind it. */
+export function toBlurredColor(rgba, width, height) {
+  const blurred = new Uint8Array(rgba);
+  COLORS.forEach((channel) => blurPlane(rgba, blurred, width, height, CHANNELS, channel));
+  return blurred;
+}
+
+/** Average of 3 x 3 pixels, which suppresses sensor noise. */
+function blurPlane(source, target, width, height, step, offset) {
+  const stride = width * step;
   for (let y = 1; y < height - 1; y += 1) {
-    const row = y * width;
-    let left = columnSum(row);
-    let middle = columnSum(row + 1);
-    for (let i = row + 1; i < row + width - 1; i += 1) {
-      const right = columnSum(i + 1);
-      blurred[i] = (left + middle + right) / 9;
+    const row = y * stride + offset;
+    let left = source[row - stride] + source[row] + source[row + stride];
+    let i = row + step;
+    let middle = source[i - stride] + source[i] + source[i + stride];
+    for (; i < row + stride - step; i += step) {
+      const next = i + step;
+      const right = source[next - stride] + source[next] + source[next + stride];
+      target[i] = (left + middle + right) / 9;
       left = middle;
       middle = right;
     }
   }
-  return blurred;
+}
+
+/** Share of the pixels in `region` that differ, and the average difference as a noise level. */
+export function compareGray(image, reference, region, threshold) {
+  let sum = 0;
+  for (let k = 0; k < region.length; k += 1) {
+    sum += image[region[k]] - reference[region[k]];
+  }
+  // Automatic exposure shifts the brightness of the whole picture.
+  const shift = sum / region.length;
+  let changed = 0;
+  let total = 0;
+  for (let k = 0; k < region.length; k += 1) {
+    const difference = Math.abs(image[region[k]] - reference[region[k]] - shift);
+    total += difference;
+    if (difference > threshold) {
+      changed += 1;
+    }
+  }
+  return { changedShare: changed / region.length, noise: total / region.length };
 }
 
 /**
- * Indices among `region` whose pixels differ between the images. The mean difference is
- * removed first, because automatic exposure shifts the brightness of the whole picture.
- * Plain loops, because this runs several times for every frame, also on phones.
+ * Difference of two colour images with the change of exposure and the shadows removed. The
+ * channels are written out instead of looped over, because this runs for every pixel.
  */
-export function changedPixels(image, reference, region) {
-  let sum = 0;
-  for (let k = 0; k < region.length; k += 1) {
-    const i = region[k];
-    sum += image[i] - reference[i];
-  }
-  const shift = sum / region.length;
-  const upper = shift + CHANGE_THRESHOLD;
-  const lower = shift - CHANGE_THRESHOLD;
-  const changed = [];
-  for (let k = 0; k < region.length; k += 1) {
-    const i = region[k];
-    const difference = image[i] - reference[i];
-    if (difference > upper || difference < lower) {
-      changed.push(i);
+export class ColorDifference {
+  constructor(image, reference, region) {
+    this.image = image;
+    this.reference = reference;
+    let red = 0;
+    let green = 0;
+    let blue = 0;
+    for (let k = 0; k < region.length; k += 1) {
+      const i = region[k] * CHANNELS;
+      red += image[i] - reference[i];
+      green += image[i + 1] - reference[i + 1];
+      blue += image[i + 2] - reference[i + 2];
     }
+    this.redShift = red / region.length;
+    this.greenShift = green / region.length;
+    this.blueShift = blue / region.length;
   }
-  return changed;
+
+  /** Largest difference of the colour channels in one pixel. */
+  at(pixel) {
+    const { image, reference } = this;
+    const i = pixel * CHANNELS;
+    const red = Math.abs(image[i] - reference[i] - this.redShift);
+    const green = Math.abs(image[i + 1] - reference[i + 1] - this.greenShift);
+    const blue = Math.abs(image[i + 2] - reference[i + 2] - this.blueShift);
+    return Math.max(red, green, blue);
+  }
+
+  isShadow(pixel) {
+    const { image, reference } = this;
+    const i = pixel * CHANNELS;
+    if (Math.min(reference[i], reference[i + 1], reference[i + 2]) < MIN_SHADED_LEVEL) {
+      return false;
+    }
+    const red = (image[i] - this.redShift) / reference[i];
+    const green = (image[i + 1] - this.greenShift) / reference[i + 1];
+    const blue = (image[i + 2] - this.blueShift) / reference[i + 2];
+    const lowest = Math.min(red, green, blue);
+    const highest = Math.max(red, green, blue);
+    return (
+      lowest > DARKEST_SHADOW && highest < 1 && highest - lowest < SHADOW_COLOR_TOLERANCE
+    );
+  }
+
+  changedPixels(region, threshold) {
+    const changed = [];
+    for (let k = 0; k < region.length; k += 1) {
+      if (this.at(region[k]) > threshold && !this.isShadow(region[k])) {
+        changed.push(region[k]);
+      }
+    }
+    return changed;
+  }
 }
 
 /** Groups pixels that are at most `reach` pixels apart, largest group first. */

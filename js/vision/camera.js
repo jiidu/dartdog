@@ -1,5 +1,3 @@
-import { toBlurredGray } from './image.js';
-
 /** Wide enough for the 8 mm rings to be several pixels, small enough for a phone to process. */
 const MAX_FRAME_WIDTH = 960;
 const IDEAL_CAPTURE = { width: { ideal: 1920 }, height: { ideal: 1080 } };
@@ -57,15 +55,10 @@ export class Camera {
     return devices.filter((device) => device.kind === 'videoinput');
   }
 
-  /** RGBA pixels as ImageData. */
-  grabColor() {
+  /** Current frame as ImageData. */
+  grabFrame() {
     const { width, height } = this;
     this.context.drawImage(this.video, 0, 0, width, height);
     return this.context.getImageData(0, 0, width, height);
-  }
-
-  grabGray() {
-    const { data, width, height } = this.grabColor();
-    return toBlurredGray(data, width, height);
   }
 }

@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { hitLabel, polarToPoint } from '../../js/board.js';
-import { defaultHandles, mappingFromHandles } from '../../js/vision/calibration.js';
+import {
+  CALIBRATION_MARKS,
+  defaultHandles,
+  mappingFromHandles,
+} from '../../js/vision/calibration.js';
+import { createLift, isTooStraight } from '../../js/vision/camera-pose.js';
 import { project } from '../../js/vision/homography.js';
 import { DartTracker } from '../../js/vision/tracker.js';
 
@@ -9,14 +14,24 @@ const WIDTH = 960;
 const HEIGHT = 540;
 const FRAMES_TO_SETTLE = 6;
 
-/** Handles as seen by a camera that looks at the board at an angle. */
-const HANDLES = [
-  { x: 0.55, y: 0.14 },
-  { x: 0.7, y: 0.6 },
-  { x: 0.46, y: 0.9 },
-  { x: 0.29, y: 0.42 },
-];
+/** The board as seen by a camera 45 degrees to the side, 600 mm away. */
+const HANDLES = handlesFromSide(45);
+
+function handlesFromSide(degrees) {
+  const DISTANCE = 600;
+  const FOCAL = 800;
+  const radians = (degrees * Math.PI) / 180;
+  return CALIBRATION_MARKS.map(({ board }) => {
+    const depth = DISTANCE + board.x * Math.sin(radians);
+    return {
+      x: 0.5 + (FOCAL * board.x * Math.cos(radians)) / depth / WIDTH,
+      y: 0.5 + (FOCAL * board.y) / depth / HEIGHT,
+    };
+  });
+}
+
 const mapping = mappingFromHandles(HANDLES, WIDTH, HEIGHT);
+const lift = createLift(mapping.boardToFrame, WIDTH, HEIGHT);
 
 /** Repeatable noise, so a failure can be reproduced. */
 function createNoise() {
@@ -58,25 +73,37 @@ function frame(darts = [], hasHand = false, brightness = 0) {
   return image;
 }
 
-/** 110 pixels long towards the upper right: thin point and barrel, wide flight. */
+/** Point, barrel and flight, straight out from the board, as the camera sees them. */
 function drawDart(image, boardPoint) {
-  const tip = project(mapping.boardToFrame, boardPoint);
-  for (let along = 0; along < 110; along += 0.5) {
-    const halfWidth = along < 75 ? 2 + along / 40 : 11;
-    for (let across = -halfWidth; across <= halfWidth; across += 0.5) {
-      const x = Math.round(tip.x + along * 0.8 + across * 0.6);
-      const y = Math.round(tip.y - along * 0.6 + across * 0.8);
-      if (x >= 0 && x < WIDTH && y >= 0 && y < HEIGHT) {
-        image[y * WIDTH + x] = 245;
+  const FLIGHT_START = 110;
+  const length = boardPoint.hasLostFlight ? FLIGHT_START : 145;
+  for (let height = 0; height < length; height += 0.5) {
+    const { x, y } = lift(boardPoint, height);
+    const radius = height < 30 ? 1 : height < FLIGHT_START ? 3 : 13;
+    for (let dy = -radius; dy <= radius; dy += 1) {
+      for (let dx = -radius; dx <= radius; dx += 1) {
+        const column = Math.round(x + dx);
+        const row = Math.round(y + dy);
+        const isInside = column >= 0 && column < WIDTH && row >= 0 && row < HEIGHT;
+        if (isInside && Math.hypot(dx, dy) <= radius) {
+          image[row * WIDTH + column] = 245;
+        }
       }
     }
   }
 }
 
+/** Grey levels as the RGBA pixels of a camera frame. */
+function toRgba(image) {
+  const rgba = new Uint8ClampedArray(image.length * 4);
+  image.forEach((level, i) => rgba.fill(level, i * 4, i * 4 + 4));
+  return rgba;
+}
+
 function settle(tracker, ...scene) {
   const events = [];
   for (let i = 0; i < FRAMES_TO_SETTLE; i += 1) {
-    events.push(tracker.process(frame(...scene)));
+    events.push(tracker.process(toRgba(frame(...scene))));
   }
   return events
     .filter(Boolean)
@@ -105,6 +132,18 @@ test('crossed handles are rejected, default handles are accepted', () => {
   assert.ok(mappingFromHandles(defaultHandles(16 / 9), WIDTH, HEIGHT));
 });
 
+test('warns only when the camera is straight in front', () => {
+  const isStraight = (degrees) =>
+    isTooStraight(
+      mappingFromHandles(handlesFromSide(degrees), WIDTH, HEIGHT),
+      WIDTH,
+      HEIGHT,
+    );
+  assert.equal(isStraight(0), true);
+  assert.equal(isStraight(30), false);
+  assert.equal(isStraight(70), false);
+});
+
 test('three darts are scored once each and then taken out', () => {
   const tracker = readyTracker();
   assert.deepEqual(settle(tracker, [T20]), ['T20']);
@@ -130,7 +169,43 @@ test('nothing scores while waiting for the darts to be taken out', () => {
   settle(tracker, [T20]);
   tracker.setWaitingTakeout(true);
   assert.deepEqual(settle(tracker, [T20, D6]), []);
+  settle(tracker, [T20, D6], true);
   assert.deepEqual(settle(tracker), ['takeout']);
+});
+
+test('a dart that falls by itself is reported, and the others stay', () => {
+  const tracker = readyTracker();
+  settle(tracker, [T20]);
+  settle(tracker, [T20, D6]);
+  assert.deepEqual(settle(tracker, [D6]), ['fallen']);
+  assert.deepEqual(settle(tracker, [D6]), []);
+  assert.deepEqual(settle(tracker, [D6, S3]), ['3']);
+});
+
+test('a flight that drops off changes nothing, and a dart without one is scored', () => {
+  const tracker = readyTracker();
+  settle(tracker, [T20]);
+  assert.deepEqual(settle(tracker, [{ ...T20, hasLostFlight: true }]), []);
+  assert.deepEqual(
+    settle(tracker, [
+      { ...T20, hasLostFlight: true },
+      { ...S3, hasLostFlight: true },
+    ]),
+    ['3'],
+  );
+});
+
+test('a dart next to a wire has both sides as options', () => {
+  const optionsAt = (degrees) => {
+    const tracker = readyTracker();
+    const scene = [polarToPoint(130, degrees)];
+    const events = Array.from({ length: FRAMES_TO_SETTLE }, () =>
+      tracker.process(toRgba(frame(scene))),
+    );
+    return events.find(Boolean).options.map(hitLabel).sort();
+  };
+  assert.deepEqual(optionsAt(0), ['20']);
+  assert.deepEqual(optionsAt(9), ['1', '20']);
 });
 
 test('accuracy over the whole board', () => {
@@ -143,7 +218,7 @@ test('accuracy over the whole board', () => {
       [166, 'D'],
     ]) {
       const [label] = settle(tracker, [polarToPoint(radius, degrees)]);
-      assert.deepEqual(settle(tracker), ['takeout']);
+      assert.deepEqual(settle(tracker), ['fallen']);
       const matches = prefix ? label?.startsWith(prefix) : /^\d+$/.test(label);
       if (!matches) {
         misses.push(`${degrees} deg ${radius} mm: ${label}`);

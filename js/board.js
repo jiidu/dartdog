@@ -70,6 +70,19 @@ export function pointToHit({ x, y }) {
   return { sector, multiplier: multiplierAtRadius(radius) };
 }
 
+/** The different hits of the points: that of the first point, then the most common ones. */
+export function rankedHits(points) {
+  const counts = new Map();
+  for (const point of points) {
+    const hit = pointToHit(point);
+    const key = `${hit.sector}x${hit.multiplier}`;
+    counts.set(key, { hit, count: (counts.get(key)?.count ?? 0) + 1 });
+  }
+  const [best, ...others] = [...counts.values()];
+  others.sort((a, b) => b.count - a.count);
+  return [best, ...others].map(({ hit }) => hit);
+}
+
 function multiplierAtRadius(radius) {
   if (radius >= RADIUS.doubleInner) {
     return 2;

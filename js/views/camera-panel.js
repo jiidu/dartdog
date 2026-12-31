@@ -1,3 +1,4 @@
+import { areSoundsMuted, muteSounds } from '../sound.js';
 import { load, save } from '../storage.js';
 import { findBoard, rotateHandles } from '../vision/board-finder.js';
 import {
@@ -5,10 +6,11 @@ import {
   isValidHandles,
   mappingFromHandles,
 } from '../vision/calibration.js';
+import { isTooStraight } from '../vision/camera-pose.js';
 import { Camera } from '../vision/camera.js';
 import { DartTracker } from '../vision/tracker.js';
 import { drawOverlay } from './camera-overlay.js';
-import { h, withIcon } from './dom.js';
+import { h } from './dom.js';
 
 const FRAME_INTERVAL_MS = 100;
 /** A camera needs a moment to adjust its exposure, so the board is searched several times. */
@@ -21,6 +23,8 @@ const CALIBRATION_TEXT = {
     'Board found. Check that the lines follow the wires and the 20 is right, then press Alignment done.',
   manual:
     'Drag the four orange points to the outer edge of the double ring, between the numbers shown.',
+  straight:
+    'Board found, but the camera is straight in front, where the flights hide the points. Move it at least 30 degrees to the side or above, then press Find board.',
   invalid: 'The points are in the wrong order. Drag them to the places shown.',
 };
 
@@ -39,9 +43,12 @@ const ERROR_TEXT = {
   NotReadableError: 'Another program is using the camera.',
 };
 
-/** Camera scoring: start, calibration and watching. Reports via onDart(hit), onTakeout()
- * and onBlocked(), when something stays in front of the board. */
-export function createCameraPanel({ onDart, onTakeout, onBlocked }) {
+/**
+ * Camera scoring: start, calibration and watching. Reports via onDart(hit, options), where several
+ * options mean that the camera is not sure, onFallen(index) when a seen dart drops from the board,
+ * onTakeout(), and onBlocked() when something stays in front of the board.
+ */
+export function createCameraPanel({ onDart, onFallen, onTakeout, onBlocked }) {
   const video = h('video', { muted: true, playsinline: true });
   // The attribute alone does not mute a video that is created from a script.
   video.muted = true;
@@ -60,13 +67,17 @@ export function createCameraPanel({ onDart, onTakeout, onBlocked }) {
     'aria-label': 'Camera',
     onchange: () => start(deviceSelect.value),
   });
-  const startButton = button(withIcon('📷', 'Start camera'), () => start());
+  const startButton = button('Start camera', () => start());
   const stopButton = button('Turn off', stop);
   const calibrateButton = button('Align board', calibrate);
   const searchButton = button('Find board', calibrate);
   const rotateButton = button('Turn the 20', turnBoard);
   const doneButton = button('Alignment done', finishCalibration, 'primary');
   const resetButton = button('Board is empty, start over', resetTracker);
+  const soundButton = button(soundLabel(), () => {
+    muteSounds(!areSoundsMuted());
+    soundButton.textContent = soundLabel();
+  });
   const picture = h('div', { class: 'picture' }, video, overlay);
 
   async function start(deviceId) {
@@ -129,10 +140,11 @@ export function createCameraPanel({ onDart, onTakeout, onBlocked }) {
   function searchBoard(attemptsLeft) {
     clearTimeout(searchTimer);
     searchTimer = setTimeout(() => {
-      const found = findBoard(camera.grabColor());
+      const found = findBoard(camera.grabFrame());
       if (found) {
         handles = found;
-        showStatus(CALIBRATION_TEXT.found);
+        const isStraight = isTooStraight(currentMapping(), camera.width, camera.height);
+        showStatus(isStraight ? CALIBRATION_TEXT.straight : CALIBRATION_TEXT.found);
         redraw();
       } else if (attemptsLeft > 1) {
         searchBoard(attemptsLeft - 1);
@@ -193,13 +205,16 @@ export function createCameraPanel({ onDart, onTakeout, onBlocked }) {
 
   function processFrame() {
     const previousStatus = tracker.status;
-    const event = tracker.process(camera.grabGray());
+    const event = tracker.process(camera.grabFrame().data);
     if (tracker.status === 'blocked' && previousStatus !== 'blocked') {
       onBlocked();
     }
     if (event?.type === 'dart') {
       tips.push(event.tip);
-      onDart(event.hit);
+      onDart(event.hit, event.options);
+    } else if (event?.type === 'fallen') {
+      tips.splice(event.index, 1);
+      onFallen(event.index);
     } else if (event?.type === 'takeout') {
       tips = [];
       onTakeout();
@@ -234,6 +249,7 @@ export function createCameraPanel({ onDart, onTakeout, onBlocked }) {
     stopButton.hidden = !isOn;
     picture.hidden = !isOn;
     deviceSelect.hidden = !isOn;
+    soundButton.hidden = !isOn;
     calibrateButton.hidden = !isOn || isCalibrating;
     resetButton.hidden = !isOn || isCalibrating;
     doneButton.hidden = !isCalibrating;
@@ -266,6 +282,7 @@ export function createCameraPanel({ onDart, onTakeout, onBlocked }) {
         rotateButton,
         calibrateButton,
         resetButton,
+        soundButton,
         deviceSelect,
         stopButton,
       ),
@@ -276,6 +293,10 @@ export function createCameraPanel({ onDart, onTakeout, onBlocked }) {
     },
     stop,
   };
+}
+
+function soundLabel() {
+  return areSoundsMuted() ? 'Sound off' : 'Sound on';
 }
 
 function button(label, onclick, className = null) {
