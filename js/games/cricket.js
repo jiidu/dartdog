@@ -5,7 +5,6 @@ export const MARKS_TO_CLOSE = 3;
 
 export const cricket = {
   id: 'cricket',
-  icon: '🦗',
   name: 'Cricket',
   description: 'Close 15–20 and the bull with three hits each, and collect points.',
   statLabel: 'MPR',

@@ -6,6 +6,7 @@ import { RADIUS, SECTORS, SECTOR_ANGLE, polarToPoint } from '../board.js';
 import { CALIBRATION_MARKS } from './calibration.js';
 import { fitEllipse } from './ellipse.js';
 import { homographyFromPoints, project } from './homography.js';
+import { connectedGroups } from './image.js';
 
 /** Red minus green as a share of brightness. Black, white and sisal stay below this. */
 const COLOR_THRESHOLD = 0.16;
@@ -17,8 +18,11 @@ const DIRECTIONS = 180;
 /** The outline is searched again from its own centre, which leaves out things around the board. */
 const OUTLINE_ROUNDS = 3;
 const OUTLINE_MARGIN = 1.08;
-/** The bull is always well inside this share of the outline; the treble ring is at 0.6. */
-const BULL_AREA = 0.42;
+/** The bull is inside this share of the outline, even when the board is seen from the side. */
+const BULL_AREA = 0.7;
+/** Coloured spots tried as the bull, largest first; the others are pieces of the treble ring. */
+const MAX_BULL_CANDIDATES = 16;
+const MIN_BULL_PIXELS = 4;
 const MIN_COLORED_SHARE = 0.002;
 /** Agreement with the colours of a real board, from 0 to 1. Other round things get close to 0. */
 const MIN_SCORE = 0.45;
@@ -32,16 +36,61 @@ const BESIDE_RADII = [94, 112, 157, 174];
 /** Sectors reach 9 degrees to both sides; samples close to that fix the rotation accurately. */
 const SAMPLE_OFFSETS = [-8, -4, 0, 4, 8];
 
+/** How much stronger green and blue are made when the light is warm. */
+const LIGHTS = [
+  { green: 1, blue: 1 },
+  { green: 1.18, blue: 1.6 },
+];
+/** A piece of a ring is at most this share of the picture height; a wall or a brick is more. */
+const MAX_PIECE_SHARE = 0.26;
+/** Red and green pieces of a ring are at most this far from each other, as the same share. */
+const NEIGHBOUR_SHARES = [0.08, 0.05];
+
 /** Returns handles in fractions of the picture size, or null when no board is seen. */
 export function findBoard({ data, width, height }) {
-  const colors = blur(redness(data), width, height);
-  const outline = findOutline(colors, width, height);
-  const bull = outline && findBull(colors, width, height, outline);
-  if (!bull) {
+  for (const light of LIGHTS) {
+    const colors = blur(redness(data, light), width, height);
+    const picture = { colors, width, height };
+    const found = findInColors(picture, colors) ?? findAmongRingPieces(picture);
+    if (found) {
+      return found;
+    }
+  }
+  return null;
+}
+
+/** The wall may have the colours of the board, so only pieces like those of a ring are used. */
+function findAmongRingPieces(picture) {
+  const { colors, width, height } = picture;
+  const small = withoutLargePieces(colors, width, height, height * MAX_PIECE_SHARE);
+  if (!medianOfColored(small, width)) {
     return null;
   }
-  const picture = { colors, width, height };
-  const corners = refine(picture, bestRotation(picture, outline, bull));
+  for (const share of NEIGHBOUR_SHARES) {
+    const reach = Math.round(height * share);
+    const found = findInColors(picture, onlyMixedColors(small, width, height, reach));
+    if (found) {
+      return found;
+    }
+  }
+  return null;
+}
+
+/** `visible` has the colours that may belong to the board, `picture` has all of them. */
+function findInColors(picture, visible) {
+  const { width, height } = picture;
+  const outline = findOutline(visible, width, height);
+  if (!outline) {
+    return null;
+  }
+  const candidates = bullCandidates(visible, width, height, outline).map((bull) =>
+    bestRotation(picture, outline, bull),
+  );
+  if (candidates.length === 0) {
+    return null;
+  }
+  const best = candidates.reduce((a, b) => (b.score > a.score ? b : a));
+  const corners = refine(picture, best.corners);
   const isInside = corners.every(
     ({ x, y }) => x >= 0 && x <= width && y >= 0 && y <= height,
   );
@@ -67,12 +116,12 @@ export function rotateHandles(handles, width, height) {
 }
 
 /** Positive for red, negative for green, near zero for everything else. */
-function redness(data) {
+function redness(data, light) {
   const colors = new Float32Array(data.length / 4);
   for (let i = 0; i < colors.length; i += 1) {
     const red = data[i * 4];
-    const green = data[i * 4 + 1];
-    const blue = data[i * 4 + 2];
+    const green = data[i * 4 + 1] * light.green;
+    const blue = data[i * 4 + 2] * light.blue;
     // Yellow and skin have much red but also green, so compare with the second strongest.
     const difference =
       red > green ? red - Math.max(green, blue) : green - Math.max(red, blue * 0.8);
@@ -92,6 +141,91 @@ function blur(values, width, height) {
     }
   }
   return blurred;
+}
+
+/** Keeps the colours that have the opposite one near them, as red and green on a ring do. */
+function onlyMixedColors(small, width, height, reach) {
+  const nearRed = spread(small, width, height, reach, (value) => value > COLOR_THRESHOLD);
+  const nearGreen = spread(
+    small,
+    width,
+    height,
+    reach,
+    (value) => value < -COLOR_THRESHOLD,
+  );
+  return small.map((value, i) => ((value > 0 ? nearGreen[i] : nearRed[i]) ? value : 0));
+}
+
+function withoutLargePieces(colors, width, height, maxSize) {
+  const kept = colors.slice();
+  const isSeen = new Uint8Array(colors.length);
+  const piece = new Int32Array(colors.length);
+  for (let start = 0; start < colors.length; start += 1) {
+    if (isSeen[start] || !isColored(colors[start])) {
+      continue;
+    }
+    const sign = Math.sign(colors[start]);
+    const box = { left: width, right: 0, top: height, bottom: 0 };
+    let count = 1;
+    piece[0] = start;
+    isSeen[start] = 1;
+    for (let next = 0; next < count; next += 1) {
+      const i = piece[next];
+      const x = i % width;
+      const y = Math.floor(i / width);
+      box.left = Math.min(box.left, x);
+      box.right = Math.max(box.right, x);
+      box.top = Math.min(box.top, y);
+      box.bottom = Math.max(box.bottom, y);
+      // The blur leaves the edges of the picture without colour, so these stay inside it.
+      for (const neighbour of [i - 1, i + 1, i - width, i + width]) {
+        if (!isSeen[neighbour] && colors[neighbour] * sign > COLOR_THRESHOLD) {
+          isSeen[neighbour] = 1;
+          piece[count] = neighbour;
+          count += 1;
+        }
+      }
+    }
+    if (Math.max(box.right - box.left, box.bottom - box.top) > maxSize) {
+      piece.subarray(0, count).forEach((i) => {
+        kept[i] = 0;
+      });
+    }
+  }
+  return kept;
+}
+
+/** Marks the pixels that have a matching pixel within `reach` in both directions. */
+function spread(values, width, height, reach, isMatch) {
+  const inRows = spreadLines(
+    Uint8Array.from(values, isMatch),
+    height,
+    width,
+    1,
+    width,
+    reach,
+  );
+  return spreadLines(inRows, width, height, width, 1, reach);
+}
+
+function spreadLines(marks, lineCount, length, step, lineStep, reach) {
+  const result = new Uint8Array(marks.length);
+  for (let line = 0; line < lineCount; line += 1) {
+    const start = line * lineStep;
+    let count = 0;
+    for (let i = -reach; i < length; i += 1) {
+      if (i + reach < length) {
+        count += marks[start + (i + reach) * step];
+      }
+      if (i - reach - 1 >= 0) {
+        count -= marks[start + (i - reach - 1) * step];
+      }
+      if (i >= 0 && count > 0) {
+        result[start + i * step] = 1;
+      }
+    }
+  }
+  return result;
 }
 
 function isColored(value) {
@@ -167,23 +301,29 @@ function distanceInOutline({ x, y, direction, first, second }, px, py) {
   return Math.hypot(along / first, across / second);
 }
 
-function findBull(colors, width, height, outline) {
+/** Middles of the separate coloured spots around the centre. One of them is the bull. */
+function bullCandidates(colors, width, height, outline) {
   const reach = Math.max(outline.first, outline.second) * BULL_AREA;
-  let count = 0;
-  let sumX = 0;
-  let sumY = 0;
-  for (let y = Math.floor(outline.y - reach); y <= outline.y + reach; y += 1) {
-    for (let x = Math.floor(outline.x - reach); x <= outline.x + reach; x += 1) {
-      const isInPicture = x >= 0 && y >= 0 && x < width && y < height;
+  const top = Math.max(0, Math.floor(outline.y - reach));
+  const bottom = Math.min(height - 1, outline.y + reach);
+  const left = Math.max(0, Math.floor(outline.x - reach));
+  const right = Math.min(width - 1, outline.x + reach);
+  const pixels = [];
+  for (let y = top; y <= bottom; y += 1) {
+    for (let x = left; x <= right; x += 1) {
       const isNearCentre = distanceInOutline(outline, x, y) < BULL_AREA;
-      if (isInPicture && isNearCentre && isColored(colors[y * width + x])) {
-        count += 1;
-        sumX += x;
-        sumY += y;
+      if (isNearCentre && isColored(colors[y * width + x])) {
+        pixels.push(y * width + x);
       }
     }
   }
-  return count > 0 ? { x: sumX / count, y: sumY / count } : null;
+  return connectedGroups(pixels, width, 1)
+    .filter((group) => group.length >= MIN_BULL_PIXELS)
+    .slice(0, MAX_BULL_CANDIDATES)
+    .map((group) => ({
+      x: group.reduce((sum, { x }) => sum + x, 0) / group.length,
+      y: group.reduce((sum, { y }) => sum + y, 0) / group.length,
+    }));
 }
 
 /** Tries every rotation; of the equally good ones takes the one with 20 at the top. */
@@ -212,7 +352,7 @@ function bestRotation(picture, outline, bull) {
       top = degrees;
     }
   }
-  return cornersAt(mapping, top);
+  return { corners: cornersAt(mapping, top), score: best.score };
 }
 
 /**

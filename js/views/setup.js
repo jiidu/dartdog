@@ -1,5 +1,5 @@
 import { GAMES, defaultOptions, getGame } from '../games/index.js';
-import { h, setChildren, withIcon } from './dom.js';
+import { h, setChildren } from './dom.js';
 import { createHeader } from './header.js';
 
 const MAX_PLAYERS = 8;
@@ -62,7 +62,7 @@ export function createSetupView({ initialConfig, knownNames, onStart }) {
   function renderPlayers() {
     const unusedNames = knownNames.filter((name) => !config.players.includes(name));
     setChildren(playerSection, [
-      h('h2', {}, withIcon('👥', 'Players')),
+      h('h2', {}, 'Players'),
       h(
         'ol',
         { class: 'player-list' },
@@ -93,18 +93,11 @@ export function createSetupView({ initialConfig, knownNames, onStart }) {
           ),
         ),
       config.players.length > 1 &&
-        h(
-          'button',
-          { type: 'button', onclick: shufflePlayers },
-          withIcon('🎲', 'Shuffle order'),
-        ),
+        h('button', { type: 'button', onclick: shufflePlayers }, 'Shuffle order'),
     ]);
     const hasPlayers = config.players.length > 0;
     startButton.disabled = !hasPlayers;
-    setChildren(
-      startButton,
-      hasPlayers ? withIcon('▶️', 'Start game') : ['Add a player to start'],
-    );
+    startButton.textContent = hasPlayers ? 'Start game' : 'Add a player to start';
   }
 
   function selectGame(gameId) {
@@ -118,9 +111,9 @@ export function createSetupView({ initialConfig, knownNames, onStart }) {
     const gameField = {
       key: 'gameId',
       label: 'Game',
-      choices: GAMES.map(({ id, icon, name }) => ({
+      choices: GAMES.map(({ id, name }) => ({
         value: id,
-        label: withIcon(icon, name),
+        label: name,
       })),
     };
     ruleSection.replaceChildren(

@@ -16,9 +16,17 @@ const BLACK = [32, 30, 30];
 const SISAL = [215, 195, 150];
 const WALL = [150, 145, 138];
 
-function boardColor(point) {
+/** Bricks of 200 x 70 mm, with every other row moved by half a brick. */
+function brick({ x, y }) {
+  const remainder = (value, size) => ((value % size) + size) % size;
+  const isShifted = remainder(y, 140) >= 70;
+  const isMortar = remainder(y, 70) < 8 || remainder(x + (isShifted ? 100 : 0), 200) < 8;
+  return isMortar ? WALL : [150, 70, 52];
+}
+
+function boardColor(point, wall) {
   const radius = Math.hypot(point.x, point.y);
-  if (radius > RADIUS.board) return WALL;
+  if (radius > RADIUS.board) return wall(point);
   if (radius > RADIUS.doubleOuter) return BLACK;
   if (radius < RADIUS.innerBull) return RED;
   if (radius < RADIUS.outerBull) return GREEN;
@@ -63,7 +71,10 @@ function pose({
   );
 }
 
-function render(frameToBoard, { light = 1, tint = [1, 1, 1], clutter = [] } = {}) {
+function render(
+  frameToBoard,
+  { light = 1, tint = [1, 1, 1], clutter = [], wall = () => WALL } = {},
+) {
   let seed = 7;
   const noise = () => {
     seed = (seed * 16807) % 2147483647;
@@ -78,7 +89,7 @@ function render(frameToBoard, { light = 1, tint = [1, 1, 1], clutter = [] } = {}
       );
       const color =
         object?.color ??
-        (frameToBoard ? boardColor(project(frameToBoard, { x, y })) : WALL);
+        (frameToBoard ? boardColor(project(frameToBoard, { x, y }), wall) : WALL);
       for (let channel = 0; channel < 3; channel += 1) {
         data[(y * WIDTH + x) * 4 + channel] =
           color[channel] * light * tint[channel] + noise();
@@ -111,6 +122,10 @@ const SCENES = {
   'camera slightly crooked': [{ yaw: 30, roll: 12 }],
   'dim light': [{ yaw: 30 }, { light: 0.45 }],
   'warm light': [{ yaw: 30 }, { tint: [1.1, 0.95, 0.7] }],
+  'very warm light': [{ yaw: 50, distance: 600 }, { tint: [1.1, 0.82, 0.52] }],
+  'red wall': [{ yaw: 45, distance: 600 }, { wall: () => RED }],
+  'green wall': [{ yaw: -50, distance: 600 }, { wall: () => GREEN }],
+  'brick wall': [{ yaw: 55, distance: 600 }, { wall: brick }],
   'red and green things beside the board': [
     { yaw: 30 },
     {

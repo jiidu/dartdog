@@ -3,7 +3,6 @@ import { canFinishWith, findCheckout } from './checkout.js';
 
 export const x01 = {
   id: 'x01',
-  icon: '🎯',
   name: 'X01',
   description: 'Count down to exactly zero.',
   statLabel: 'Avg',
