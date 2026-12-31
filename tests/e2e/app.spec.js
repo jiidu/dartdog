@@ -144,25 +144,41 @@ const toPicture = ({ x, y }) => ({
 });
 
 /** Replaces the camera with a canvas that shows a board and the darts in window.sceneDarts. */
-function installFakeCamera() {
+function installFakeCamera(isColored) {
   window.sceneDarts = [];
   const canvas = document.createElement('canvas');
   canvas.width = 1280;
   canvas.height = 720;
   const context = canvas.getContext('2d');
+  const fillCircle = (radius, color) => {
+    context.fillStyle = color;
+    context.beginPath();
+    context.arc(0, 0, radius, 0, Math.PI * 2);
+    context.fill();
+  };
+  const fillSectors = (radius, even, odd) => {
+    for (let i = 0; i < 20; i += 1) {
+      const start = ((i * 18 - 99) * Math.PI) / 180;
+      context.fillStyle = i % 2 ? odd : even;
+      context.beginPath();
+      context.moveTo(0, 0);
+      context.arc(0, 0, radius, start, start + Math.PI / 10);
+      context.fill();
+    }
+  };
   const draw = () => {
     context.fillStyle = '#555';
     context.fillRect(0, 0, 1280, 720);
     context.save();
     context.transform(1.5, 0.15, -0.2, 1.75, 640, 350);
-    for (let i = 0; i < 20; i += 1) {
-      const start = ((i * 18 - 99) * Math.PI) / 180;
-      context.fillStyle = i % 2 ? '#e9d9b0' : '#1c1c1c';
-      context.beginPath();
-      context.moveTo(0, 0);
-      context.arc(0, 0, 170, start, start + Math.PI / 10);
-      context.fill();
-    }
+    const [even, odd] = isColored ? ['#af282d', '#196941'] : ['#1c1c1c', '#e9d9b0'];
+    fillCircle(225, '#1c1c1c');
+    fillSectors(170, even, odd);
+    fillSectors(162, '#1c1c1c', '#e9d9b0');
+    fillSectors(107, even, odd);
+    fillSectors(99, '#1c1c1c', '#e9d9b0');
+    fillCircle(15.9, odd);
+    fillCircle(6.35, even);
     context.restore();
     for (const { x, y } of window.sceneDarts) {
       context.strokeStyle = '#3a78ff';
@@ -184,12 +200,13 @@ function installFakeCamera() {
   navigator.mediaDevices.getUserMedia = async () => canvas.captureStream(30);
 }
 
-test('camera: calibrate, score three darts, take out, miss', async ({ page }) => {
-  await page.addInitScript(installFakeCamera);
+test('camera: calibrate by hand, score three darts, take out, miss', async ({ page }) => {
+  await page.addInitScript(installFakeCamera, false);
   await page.setViewportSize({ width: 1300, height: 1400 });
   await startGame(page, 'Matti', 'Liisa');
   await press(page, 'Start camera');
   await expect(page.getByRole('button', { name: 'Alignment done' })).toBeVisible();
+  await expect(page.locator('.camera-status')).toContainText('Board not found');
   const overlay = page.locator('.overlay');
   await overlay.scrollIntoViewIfNeeded();
 
@@ -240,4 +257,23 @@ test('camera: calibrate, score three darts, take out, miss', async ({ page }) =>
   await expect(score(page, 'Liisa')).toHaveText('498');
   await setDarts([]);
   await expect(page.getByText('Matti to throw')).toBeVisible();
+});
+
+test('camera: finds a coloured board by itself', async ({ page }) => {
+  await page.addInitScript(installFakeCamera, true);
+  await page.setViewportSize({ width: 1300, height: 1200 });
+  await startGame(page, 'Matti', 'Liisa');
+  await press(page, 'Start camera');
+  const status = page.locator('.camera-status');
+  await expect(status).toContainText('Board found');
+  await page.screenshot({ path: 'test-results/found.png' });
+  await press(page, 'Alignment done');
+  await expect(status).toContainText('Ready');
+  await page.evaluate(
+    (darts) => {
+      window.sceneDarts = darts;
+    },
+    [toPicture(polarToPoint(103, 0))],
+  );
+  await expect(score(page, 'Matti')).toHaveText('441');
 });

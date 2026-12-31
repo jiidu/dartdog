@@ -22,7 +22,7 @@ export function project(h, { x, y }) {
 }
 
 /** Gauss-Jordan elimination on an augmented matrix; null when there is no unique solution. */
-function solveLinear(rows) {
+export function solveLinear(rows) {
   const SINGULAR = 1e-10;
   const size = rows.length;
   for (let column = 0; column < size; column += 1) {

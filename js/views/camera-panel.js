@@ -1,4 +1,5 @@
 import { load, save } from '../storage.js';
+import { findBoard, rotateHandles } from '../vision/board-finder.js';
 import {
   defaultHandles,
   isValidHandles,
@@ -10,6 +11,18 @@ import { drawOverlay } from './camera-overlay.js';
 import { h } from './dom.js';
 
 const FRAME_INTERVAL_MS = 100;
+/** A camera needs a moment to adjust its exposure, so the board is searched several times. */
+const SEARCH_INTERVAL_MS = 400;
+const SEARCH_ATTEMPTS = 6;
+
+const CALIBRATION_TEXT = {
+  searching: 'Looking for the board…',
+  found:
+    'Board found. Check that the lines follow the wires and the 20 is right, then press Alignment done.',
+  manual:
+    'Drag the four orange points to the outer edge of the double ring, between the numbers shown.',
+  invalid: 'The points are in the wrong order. Drag them to the places shown.',
+};
 
 const STATUS_TEXT = {
   preparing: 'Learning the empty board. Keep it empty.',
@@ -39,6 +52,7 @@ export function createCameraPanel({ onDart, onTakeout }) {
   let isVisitOpen = false;
   let tips = [];
   let timer = null;
+  let searchTimer = null;
 
   const status = h('p', { class: 'camera-status', role: 'status' });
   const deviceSelect = h('select', {
@@ -47,7 +61,9 @@ export function createCameraPanel({ onDart, onTakeout }) {
   });
   const startButton = button('Start camera', () => start());
   const stopButton = button('Turn off', stop);
-  const calibrateButton = button('Align board', beginCalibration);
+  const calibrateButton = button('Align board', calibrate);
+  const searchButton = button('Find board', calibrate);
+  const rotateButton = button('Turn the 20', turnBoard);
   const doneButton = button('Alignment done', finishCalibration, 'primary');
   const resetButton = button('Board is empty, start over', resetTracker);
   const picture = h('div', { class: 'picture' }, video, overlay);
@@ -76,12 +92,13 @@ export function createCameraPanel({ onDart, onTakeout }) {
       finishCalibration();
     } else {
       handles = defaultHandles(camera.width / camera.height);
-      beginCalibration();
+      calibrate();
     }
   }
 
   function stop() {
     clearInterval(timer);
+    clearTimeout(searchTimer);
     timer = null;
     camera.stop();
     tracker = null;
@@ -103,14 +120,49 @@ export function createCameraPanel({ onDart, onTakeout }) {
     );
   }
 
-  function beginCalibration() {
+  function calibrate() {
+    beginCalibration(CALIBRATION_TEXT.searching);
+    searchBoard(SEARCH_ATTEMPTS);
+  }
+
+  function searchBoard(attemptsLeft) {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      const found = findBoard(camera.grabColor());
+      if (found) {
+        handles = found;
+        showStatus(CALIBRATION_TEXT.found);
+        redraw();
+      } else if (attemptsLeft > 1) {
+        searchBoard(attemptsLeft - 1);
+      } else {
+        showStatus(`Board not found. ${CALIBRATION_TEXT.manual}`);
+      }
+    }, SEARCH_INTERVAL_MS);
+  }
+
+  function turnBoard() {
+    clearTimeout(searchTimer);
+    handles = rotateHandles(handles, camera.width, camera.height);
+    redraw();
+  }
+
+  /** Dragging by hand must not be undone by a search that is still going on. */
+  function grabHandles() {
+    if (!isCalibrating) {
+      return null;
+    }
+    clearTimeout(searchTimer);
+    showStatus(CALIBRATION_TEXT.manual);
+    return handles;
+  }
+
+  function beginCalibration(text) {
     clearInterval(timer);
     tracker = null;
     tips = [];
     isCalibrating = true;
-    showStatus(
-      'Drag the four orange points to the outer edge of the double ring, between the numbers shown.',
-    );
+    showStatus(text);
     updateControls();
     redraw();
   }
@@ -118,10 +170,10 @@ export function createCameraPanel({ onDart, onTakeout }) {
   function finishCalibration() {
     const mapping = currentMapping();
     if (!mapping) {
-      beginCalibration();
-      showStatus('The points are in the wrong order. Drag them to the places shown.');
+      beginCalibration(CALIBRATION_TEXT.invalid);
       return;
     }
+    clearTimeout(searchTimer);
     save('calibration', handles);
     isCalibrating = false;
     tracker = new DartTracker({ width: camera.width, height: camera.height, ...mapping });
@@ -180,6 +232,8 @@ export function createCameraPanel({ onDart, onTakeout }) {
     calibrateButton.hidden = !isOn || isCalibrating;
     resetButton.hidden = !isOn || isCalibrating;
     doneButton.hidden = !isCalibrating;
+    searchButton.hidden = !isCalibrating;
+    rotateButton.hidden = !isCalibrating;
   }
 
   function showStatus(text) {
@@ -188,7 +242,7 @@ export function createCameraPanel({ onDart, onTakeout }) {
     }
   }
 
-  enableHandleDragging(overlay, () => (isCalibrating ? handles : null), redraw);
+  enableHandleDragging(overlay, grabHandles, redraw);
   updateControls();
 
   return {
@@ -203,6 +257,8 @@ export function createCameraPanel({ onDart, onTakeout }) {
         { class: 'button-row' },
         startButton,
         doneButton,
+        searchButton,
+        rotateButton,
         calibrateButton,
         resetButton,
         deviceSelect,
@@ -222,7 +278,7 @@ function button(label, onclick, className = null) {
 }
 
 /** The nearest handle follows the pointer, so small handles are easy to grab on a phone. */
-function enableHandleDragging(canvas, getHandles, onMove) {
+function enableHandleDragging(canvas, grabHandles, onMove) {
   let dragged = null;
   let grabOffset = null;
 
@@ -236,7 +292,7 @@ function enableHandleDragging(canvas, getHandles, onMove) {
   const clamp = (value) => Math.min(1, Math.max(0, value));
 
   canvas.addEventListener('pointerdown', (event) => {
-    const handles = getHandles();
+    const handles = grabHandles();
     if (!handles) {
       return;
     }
