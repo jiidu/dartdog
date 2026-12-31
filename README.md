@@ -89,6 +89,21 @@ or as JSON with every dart.
 4. **Press _Alignment done_** and keep the board empty until the status says _Ready_.
 5. **Throw.** After three darts pull them out; the next player starts when the board is empty.
 
+### Setup ideas
+
+DartDog runs where the camera is connected, so choose the device whose screen you want to look at. If
+there are several cameras, pick one from the list after starting the camera.
+
+| Setup                          | Good to know                                                                                                                                                                                                                 |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Laptop and a USB webcam**    | The webcam stands beside the board and the laptop on a table, with a large screen to read. An ordinary USB cable works up to about 5 metres; a longer distance needs an active extension cable or a powered hub between them |
+| **Phone on a tripod**          | The easiest start: phones have good cameras and need no cables. Use the camera on the back, and a charger for long evenings                                                                                                  |
+| **Tablet in a stand**          | As a phone, but the score is easier to read from a distance                                                                                                                                                                  |
+| **Laptop with its own camera** | Nothing else is needed, but the laptop must stand close to the board and to the side of it, where a dart cannot hit it                                                                                                       |
+
+Whatever you choose, keep the camera out of the way of bouncing darts, and the stand where nobody walks.
+A lamp that shines from the side is fine too.
+
 The game never stops for the camera:
 
 - **Unclear dart:** the best guess is scored, and DartDog asks, for example, _T20, 20 or Other_.
