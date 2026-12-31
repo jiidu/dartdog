@@ -134,6 +134,14 @@ button.primary:hover:enabled {
   gap: 0.5rem;
 }
 
+/* Before the app has started */
+
+.intro {
+  max-width: 34rem;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
 /* Header */
 
 .app-header {
