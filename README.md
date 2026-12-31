@@ -142,13 +142,37 @@ still to be expected.
 
 There is no trained model behind this, only geometry, so every idea can be measured. The simulator
 throws darts at a drawn board, shows the pictures to the recognition frame by frame, and compares the
-answers with the places where the darts really are. Thousands of darts have been thrown this way.
+answers with the places where the darts really are.
 
 - **Every dart is different:** length, thickness, the colours of the point, barrel, shaft and flight,
   and how it leans. The camera is never in exactly the same place either.
 - **The same darts for every version:** old and new versions watch exactly the same pictures, so a
   difference comes from the change and not from luck.
 - **Ideas that do not help are left out,** even if they sound clever.
+
+#### Photorealistic pictures
+
+<p align="center">
+  <img src="docs/photorealistic.jpg" width="640" alt="Four photorealistic test pictures: two lamps with double shadows, a brick wall, a red wall from the side and above, and warm light" />
+</p>
+
+The drawn pictures are quick but simple. So the board and the darts are also modelled in 3D with
+[Blender](https://www.blender.org), which follows the light like a real room does: soft shadows,
+shining metal, see-through flights and the grain of the board. The walls, lamps, cameras, points,
+barrels, shafts and flights all vary. These pictures are used only for testing, and they show faults
+that the drawn ones hide: the shadows of two lamps are the hardest case so far.
+
+#### Darts thrown and progress so far
+
+More than **4,500 darts** have been simulated, 75 of them photorealistic. This table is updated as the
+work goes on. The rows use different darts, so compare only the numbers of the same row.
+
+| Step                                                     | Darts | Right before | Right after |
+| -------------------------------------------------------- | ----- | ------------ | ----------- |
+| Steady picture, bumped camera and a better line          | 180   | 56%          | 86%         |
+| The same version with new darts                          | 720   | –            | 85%         |
+| The same version with photorealistic pictures            | 75    | –            | 84%         |
+| A model of the whole dart (being tested, not yet in use) | 467   | 89%          | 92%         |
 
 What the simulations taught:
 
