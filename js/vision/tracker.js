@@ -1,4 +1,4 @@
-import { RADIUS, pointToHit, rankedHits } from '../board.js';
+import { RADIUS, likelyHits, rankedHits } from '../board.js';
 import { CALIBRATION_MARKS } from './calibration.js';
 import { createLift } from './camera-pose.js';
 import { findBoardAgain, findNudge, matchingShare, moveImage } from './camera-move.js';
@@ -308,16 +308,25 @@ export class DartTracker {
     }
     const pieces = groups.filter((group) => group.length >= MIN_PIECE_PIXELS);
     const evidence = { difference, threshold: this.threshold };
-    const { tip, alternatives } = findTip(pieces, evidence, this.view);
+    const { tip, options } = this.scoreTip(findTip(pieces, evidence, this.view));
     this.reference = this.toReference(image);
     this.darts.push(this.lastingPixels(pieces.flat(), tip));
+    return { type: 'dart', tip, hit: options[0], options };
+  }
+
+  scoreTip({ tip, alternatives, places }) {
     const toBoard = (point) => project(this.frameToBoard, point);
-    return {
-      type: 'dart',
-      tip,
-      hit: pointToHit(toBoard(tip)),
-      options: rankedHits([tip, ...alternatives].map(toBoard)),
-    };
+    if (!places) {
+      return { tip, options: rankedHits([tip, ...alternatives].map(toBoard)) };
+    }
+    const hits = likelyHits(
+      places.map((place) => ({
+        ...toBoard(place),
+        weight: place.weight,
+        inFrame: place,
+      })),
+    );
+    return { tip: hits[0].point.inFrame, options: hits.map(({ hit }) => hit) };
   }
 
   lastingPixels(pixels, tip) {
