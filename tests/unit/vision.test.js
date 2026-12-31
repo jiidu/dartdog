@@ -261,35 +261,78 @@ test('darts that lean or hang are scored where their point is', () => {
   assert.deepEqual(settle(readyTracker(), [{ ...S3, lean: UP }]), ['3']);
 });
 
+/** Changes that are marked by hand, for `findTip`. */
+function markedChanges() {
+  const GRAY = 60;
+  const changes = new Map();
+  const reference = new Uint8ClampedArray(WIDTH * HEIGHT * 4).fill(GRAY);
+  const image = reference.slice();
+  return {
+    mark({ x, y }, radius, change) {
+      const pixels = [];
+      for (let row = Math.round(y) - radius; row <= y + radius; row += 1) {
+        for (let column = Math.round(x) - radius; column <= x + radius; column += 1) {
+          const pixel = row * WIDTH + column;
+          changes.set(pixel, change);
+          image.fill(GRAY + change, pixel * 4, pixel * 4 + 3);
+          pixels.push({ x: column, y: row });
+        }
+      }
+      return pixels;
+    },
+    find(groups) {
+      const difference = {
+        image,
+        reference,
+        tolerance: new Uint8Array(WIDTH * HEIGHT),
+        redShift: 0,
+        greenShift: 0,
+        blueShift: 0,
+        at: (pixel) => changes.get(pixel) ?? 0,
+        isShadow: () => false,
+      };
+      const { frameToBoard } = mapping;
+      const view = { width: WIDTH, height: HEIGHT, frameToBoard, lift };
+      return findTip(groups, { difference, threshold: 14 }, view);
+    },
+  };
+}
+
+const labelAt = (point) => hitLabel(pointToHit(project(mapping.frameToBoard, point)));
+
 test('a larger but weaker change at the rim is not taken for the dart', () => {
   const RIM_PIXELS = 40;
-  const changes = new Map();
-  const mark = ({ x, y }, radius, change) => {
-    const pixels = [];
-    for (let row = Math.round(y) - radius; row <= y + radius; row += 1) {
-      for (let column = Math.round(x) - radius; column <= x + radius; column += 1) {
-        changes.set(row * WIDTH + column, change);
-        pixels.push({ x: column, y: row });
-      }
-    }
-    return pixels;
-  };
+  const { mark, find } = markedChanges();
   const rim = mark(project(mapping.boardToFrame, { x: 0, y: 235 }), RIM_PIXELS, 25);
   const dart = Array.from({ length: 145 }, (_, height) =>
     mark(lift(T20, height), height < 110 ? 2 : 9, 90),
   ).flat();
-  const difference = {
-    at: (pixel) => changes.get(pixel) ?? 0,
-    isShadow: () => false,
-  };
-  const view = {
-    width: WIDTH,
-    height: HEIGHT,
-    frameToBoard: mapping.frameToBoard,
-    lift,
-  };
-  const { tip } = findTip([rim, dart], { difference, threshold: 14 }, view);
-  assert.equal(hitLabel(pointToHit(project(mapping.frameToBoard, tip))), 'T20');
+  assert.equal(labelAt(find([rim, dart]).tip), 'T20');
+});
+
+test('when two directions explain the changes equally well, both points are possible', () => {
+  const ARM = 40;
+  const { mark, find } = markedChanges();
+  const start = lift(T20, 0);
+  // The tail is usually higher than the point.
+  const end = lift({ x: T20.x, y: T20.y - 22 }, 110);
+  const angle = Math.atan2(end.y - start.y, end.x - start.x);
+  const arm = (turn) =>
+    Array.from({ length: 2 * ARM }, (_, index) =>
+      mark(
+        {
+          x: end.x + Math.cos(angle + turn) * (index - ARM),
+          y: end.y + Math.sin(angle + turn) * (index - ARM),
+        },
+        1,
+        90,
+      ),
+    ).flat();
+  const TURN = 0.4;
+  const { places } = find([[...arm(-TURN), ...arm(TURN)]]);
+  const sideOf = ({ x, y }) =>
+    Math.sign((y - end.y) * Math.cos(angle) - (x - end.x) * Math.sin(angle));
+  assert.deepEqual([...new Set(places.map(sideOf))].sort(), [-1, 1]);
 });
 
 test('a dart that shows only in pieces is large enough, but scattered noise is not', () => {

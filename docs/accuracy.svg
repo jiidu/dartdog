@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 410" role="img" aria-labelledby="t d" font-family="system-ui, sans-serif" font-size="15">
   <title id="t">Darts that DartDog gets right with its first guess, by version</title>
-  <desc id="d">Real photos: 28, 47, 73 and 75 percent in versions 0.1.0 to 0.1.3. Drawn darts: 89, 89, 87 and 90 percent. The goal is 95 percent.</desc>
+  <desc id="d">Versions 0.1.0 to 0.1.5. Real photos: 28, 47, 73, 75, 75 and 77 percent. Drawn darts: 89, 89, 87, 90, 90 and 90 percent. The goal is 95 percent.</desc>
   <rect width="800" height="410" rx="12" fill="#121212"/>
   <text x="24" y="36" fill="#f2f2f2" font-size="19" font-weight="600">Right with the first guess</text>
   <path d="M70 350H610" stroke="#2e2e2e"/>
@@ -15,30 +15,40 @@
   <text x="58" y="75" fill="#a8a8a8" text-anchor="end">100%</text>
   <path d="M70 84H610" stroke="#f2f2f2" stroke-width="2" stroke-dasharray="6 6"/>
   <text x="622" y="83" fill="#f2f2f2">Goal 95%</text>
-  <polyline points="110,100.8 263.333,100.8 416.667,106.4 570,98" fill="none" stroke="#9a9a9a" stroke-width="2"/>
-  <circle cx="110" cy="100.8" r="5" fill="#9a9a9a" stroke="#121212" stroke-width="2"/>
-  <text x="110" y="124.8" fill="#f2f2f2" text-anchor="middle">89%</text>
-  <circle cx="263.333" cy="100.8" r="5" fill="#9a9a9a" stroke="#121212" stroke-width="2"/>
-  <text x="263.333" y="124.8" fill="#f2f2f2" text-anchor="middle">89%</text>
-  <circle cx="416.667" cy="106.4" r="5" fill="#9a9a9a" stroke="#121212" stroke-width="2"/>
-  <text x="416.667" y="130.4" fill="#f2f2f2" text-anchor="middle">87%</text>
-  <circle cx="570" cy="98" r="5" fill="#9a9a9a" stroke="#121212" stroke-width="2"/>
-  <text x="570" y="122" fill="#f2f2f2" text-anchor="middle">90%</text>
+  <polyline points="105,100.8 199,100.8 293,106.4 387,98 481,98 575,98" fill="none" stroke="#9a9a9a" stroke-width="2"/>
+  <circle cx="105" cy="100.8" r="5" fill="#9a9a9a" stroke="#121212" stroke-width="2"/>
+  <text x="105" y="122.8" fill="#f2f2f2" text-anchor="middle">89%</text>
+  <circle cx="199" cy="100.8" r="5" fill="#9a9a9a" stroke="#121212" stroke-width="2"/>
+  <text x="199" y="122.8" fill="#f2f2f2" text-anchor="middle">89%</text>
+  <circle cx="293" cy="106.4" r="5" fill="#9a9a9a" stroke="#121212" stroke-width="2"/>
+  <text x="293" y="128.4" fill="#f2f2f2" text-anchor="middle">87%</text>
+  <circle cx="387" cy="98" r="5" fill="#9a9a9a" stroke="#121212" stroke-width="2"/>
+  <text x="387" y="120" fill="#f2f2f2" text-anchor="middle">90%</text>
+  <circle cx="481" cy="98" r="5" fill="#9a9a9a" stroke="#121212" stroke-width="2"/>
+  <text x="481" y="120" fill="#f2f2f2" text-anchor="middle">90%</text>
+  <circle cx="575" cy="98" r="5" fill="#9a9a9a" stroke="#121212" stroke-width="2"/>
+  <text x="575" y="120" fill="#f2f2f2" text-anchor="middle">90%</text>
   <circle cx="627" cy="107" r="5" fill="#9a9a9a"/>
   <text x="640" y="112" fill="#f2f2f2">Drawn darts</text>
-  <polyline points="110,271.6 263.333,218.4 416.667,145.6 570,140" fill="none" stroke="#f58a1f" stroke-width="2"/>
-  <circle cx="110" cy="271.6" r="5" fill="#f58a1f" stroke="#121212" stroke-width="2"/>
-  <text x="110" y="257.6" fill="#f2f2f2" text-anchor="middle">28%</text>
-  <circle cx="263.333" cy="218.4" r="5" fill="#f58a1f" stroke="#121212" stroke-width="2"/>
-  <text x="263.333" y="204.4" fill="#f2f2f2" text-anchor="middle">47%</text>
-  <circle cx="416.667" cy="145.6" r="5" fill="#f58a1f" stroke="#121212" stroke-width="2"/>
-  <text x="416.667" y="171.6" fill="#f2f2f2" text-anchor="middle">73%</text>
-  <circle cx="570" cy="140" r="5" fill="#f58a1f" stroke="#121212" stroke-width="2"/>
-  <text x="570" y="166" fill="#f2f2f2" text-anchor="middle">75%</text>
-  <circle cx="627" cy="140" r="5" fill="#f58a1f"/>
-  <text x="640" y="145" fill="#f2f2f2">Real photos</text>
-  <text x="110" y="378" fill="#a8a8a8" text-anchor="middle">0.1.0</text>
-  <text x="263.333" y="378" fill="#a8a8a8" text-anchor="middle">0.1.1</text>
-  <text x="416.667" y="378" fill="#a8a8a8" text-anchor="middle">0.1.2</text>
-  <text x="570" y="378" fill="#a8a8a8" text-anchor="middle">0.1.3</text>
+  <polyline points="105,271.6 199,218.4 293,145.6 387,140 481,140 575,134.4" fill="none" stroke="#f58a1f" stroke-width="2"/>
+  <circle cx="105" cy="271.6" r="5" fill="#f58a1f" stroke="#121212" stroke-width="2"/>
+  <text x="105" y="257.6" fill="#f2f2f2" text-anchor="middle">28%</text>
+  <circle cx="199" cy="218.4" r="5" fill="#f58a1f" stroke="#121212" stroke-width="2"/>
+  <text x="199" y="204.4" fill="#f2f2f2" text-anchor="middle">47%</text>
+  <circle cx="293" cy="145.6" r="5" fill="#f58a1f" stroke="#121212" stroke-width="2"/>
+  <text x="293" y="171.6" fill="#f2f2f2" text-anchor="middle">73%</text>
+  <circle cx="387" cy="140" r="5" fill="#f58a1f" stroke="#121212" stroke-width="2"/>
+  <text x="387" y="166" fill="#f2f2f2" text-anchor="middle">75%</text>
+  <circle cx="481" cy="140" r="5" fill="#f58a1f" stroke="#121212" stroke-width="2"/>
+  <text x="481" y="166" fill="#f2f2f2" text-anchor="middle">75%</text>
+  <circle cx="575" cy="134.4" r="5" fill="#f58a1f" stroke="#121212" stroke-width="2"/>
+  <text x="575" y="160.4" fill="#f2f2f2" text-anchor="middle">77%</text>
+  <circle cx="627" cy="134.4" r="5" fill="#f58a1f"/>
+  <text x="640" y="139.4" fill="#f2f2f2">Real photos</text>
+  <text x="105" y="378" fill="#a8a8a8" text-anchor="middle">0.1.0</text>
+  <text x="199" y="378" fill="#a8a8a8" text-anchor="middle">0.1.1</text>
+  <text x="293" y="378" fill="#a8a8a8" text-anchor="middle">0.1.2</text>
+  <text x="387" y="378" fill="#a8a8a8" text-anchor="middle">0.1.3</text>
+  <text x="481" y="378" fill="#a8a8a8" text-anchor="middle">0.1.4</text>
+  <text x="575" y="378" fill="#a8a8a8" text-anchor="middle">0.1.5</text>
 </svg>
