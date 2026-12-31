@@ -4,7 +4,6 @@ const LAST_NUMBER = 20;
 
 export const clock = {
   id: 'clock',
-  icon: '🕐',
   name: 'Around the clock',
   description: 'Hit 1–20 in order and finish on the bull.',
   statLabel: 'Per turn',
