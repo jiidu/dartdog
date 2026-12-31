@@ -1,6 +1,7 @@
 import { RADIUS, pointToHit, rankedHits } from '../board.js';
 import { CALIBRATION_MARKS } from './calibration.js';
 import { createLift } from './camera-pose.js';
+import { findBoardAgain, findNudge, matchingShare, moveImage } from './camera-move.js';
 import { findTip } from './dart-shape.js';
 import { homographyFromPoints, project } from './homography.js';
 import {
@@ -11,6 +12,7 @@ import {
   toBlurredColor,
   toBlurredGray,
 } from './image.js';
+import { Steadier, edgeTolerance } from './steady.js';
 
 /**
  * Limits as shares of the watched area. A dart seen from the side covers about one percent
@@ -42,19 +44,34 @@ const HAND_SHARE = 0.05;
 const FRAMES_BETWEEN_LOOKS = 8;
 /** Pieces this small are noise; the largest ones are the parts of the dart. */
 const MIN_PIECE_PIXELS = 6;
+/** Darts hide at most about a tenth of the edges; if more are missing the camera may have turned. */
+const STEADY_SHARE = 0.9;
+/** With fewer edges than this in place, the whole board is searched. It is slow, so not for long. */
+const LOST_SHARE = 0.72;
+const MAX_SEARCHES = 4;
 /** Joins parts of a dart that are separated by a wire or a thin gap. */
 const GROUP_REACH = 2;
 
 /**
  * Follows the board frame by frame. `process` returns an event when something happened:
  * { type: 'dart', hit, options, tip }, { type: 'fallen', index } when a dart drops from the board by
- * itself, or { type: 'takeout' } when the darts have been pulled out. `options` has more than one hit when
+ * itself, { type: 'takeout' } when the darts have been pulled out, or { type: 'moved', movement,
+ * mapping } when the camera has been bumped and the board was found at its new place. `options` has more than one hit when
  * the point is so close to a wire, or so badly seen, that `hit` is only the best guess.
  */
 export class DartTracker {
   constructor({ width, height, boardToFrame, frameToBoard }) {
     this.width = width;
     this.height = height;
+    this.isWaitingTakeout = false;
+    this.average = new FrameAverage(width * height);
+    this.setView({ boardToFrame, frameToBoard });
+    this.reset();
+  }
+
+  setView({ boardToFrame, frameToBoard }) {
+    const { width, height } = this;
+    this.boardToFrame = boardToFrame;
     this.frameToBoard = frameToBoard;
     this.view = {
       width,
@@ -70,9 +87,7 @@ export class DartTracker {
     this.dartRegion = dartRegion(width, height, this.view);
     this.minDart = this.region.length * MIN_DART_SHARE;
     this.maxDart = this.region.length * MAX_DART_SHARE;
-    this.isWaitingTakeout = false;
-    this.average = new FrameAverage(width * height);
-    this.reset();
+    this.steadier = new Steadier(width, height, this.region);
   }
 
   /** Forgets everything; the next still picture is taken as the empty board. */
@@ -85,6 +100,7 @@ export class DartTracker {
     this.noise = null;
     this.darts = [];
     this.peakMotion = 0;
+    this.searches = 0;
     this.isRemoving = false;
     this.status = 'preparing';
   }
@@ -103,6 +119,7 @@ export class DartTracker {
     const isStill = this.updateStillness(toBlurredGray(rgba, this.width, this.height));
     if (this.stillFrames === 0) {
       this.average.clear();
+      this.searches = 0;
     }
     this.average.add(rgba);
     if (!isStill) {
@@ -117,9 +134,72 @@ export class DartTracker {
       this.acceptEmptyBoard(image);
       return null;
     }
-    const event = this.examine(image);
+    const steady = this.steadier.align(image);
+    const movement = this.findMovement(image, steady);
+    if (movement) {
+      // The darts may have been pulled out as well, so the motion is remembered for the next look.
+      return this.followCamera(image, movement);
+    }
+    const event = this.examine(steady);
     this.peakMotion = 0;
     return event;
+  }
+
+  /** Null when the camera has not moved, or when something hides the board. */
+  findMovement(image, steady) {
+    const share = matchingShare(this.steadier.residuals(steady));
+    if (share >= STEADY_SHARE) {
+      return null;
+    }
+    const { edges } = this.steadier;
+    const nudge = findNudge(image, edges, this, share);
+    if (nudge || share >= LOST_SHARE || this.searches >= MAX_SEARCHES) {
+      return nudge;
+    }
+    this.searches += 1;
+    return findBoardAgain(image, edges, this);
+  }
+
+  /**
+   * Moves everything that is remembered to the new view. Darts stand out from the board, so they do
+   * not move like it: the new picture is taken as such as the one where they are.
+   */
+  followCamera(image, movement) {
+    const { width, height } = this;
+    const marks = CALIBRATION_MARKS.map(({ board }) => board);
+    const corners = marks.map((mark) =>
+      project(movement, project(this.boardToFrame, mark)),
+    );
+    const mapping = {
+      boardToFrame: homographyFromPoints(marks, corners),
+      frameToBoard: homographyFromPoints(corners, marks),
+    };
+    this.setView(mapping);
+    const empty = moveImage(
+      this.emptyBoard.pixels,
+      movement,
+      image,
+      this.isBoard,
+      width,
+      height,
+    );
+    this.emptyBoard = this.toReference(empty);
+    this.reference = this.hasDarts ? this.toReference(image) : this.emptyBoard;
+    this.steadier.setReference(empty);
+    this.darts = this.darts.map((pixels) => this.movePixels(pixels, movement));
+    this.status = 'ready';
+    return { type: 'moved', movement, mapping };
+  }
+
+  movePixels(pixels, movement) {
+    const { width, height } = this;
+    return pixels
+      .map((pixel) =>
+        project(movement, { x: pixel % width, y: Math.floor(pixel / width) }),
+      )
+      .map(({ x, y }) => ({ x: Math.round(x), y: Math.round(y) }))
+      .filter(({ x, y }) => x >= 0 && y >= 0 && x < width && y < height)
+      .map(({ x, y }) => y * width + x);
   }
 
   examine(image) {
@@ -150,7 +230,7 @@ export class DartTracker {
 
   forgetFallenDart(image, index) {
     this.darts.splice(index, 1);
-    this.reference = image;
+    this.reference = this.toReference(image);
     if (!this.hasDarts) {
       this.acceptEmptyBoard(image);
     }
@@ -194,8 +274,9 @@ export class DartTracker {
   }
 
   acceptEmptyBoard(image) {
-    this.emptyBoard = image;
-    this.reference = image;
+    this.emptyBoard = this.toReference(image);
+    this.reference = this.emptyBoard;
+    this.steadier.setReference(image);
     this.darts = [];
     this.isRemoving = false;
     this.status = 'ready';
@@ -223,7 +304,7 @@ export class DartTracker {
     const pieces = groups.filter((group) => group.length >= MIN_PIECE_PIXELS);
     const evidence = { difference, threshold: this.threshold };
     const { tip, alternatives } = findTip(pieces, evidence, this.view);
-    this.reference = image;
+    this.reference = this.toReference(image);
     this.darts.push(this.lastingPixels(pieces.flat(), tip));
     const toBoard = (point) => project(this.frameToBoard, point);
     return {
@@ -240,6 +321,10 @@ export class DartTracker {
     return pixels
       .filter((_, index) => distances[index] < farthest * LASTING_SHARE)
       .map(({ x, y }) => y * this.width + x);
+  }
+
+  toReference(pixels) {
+    return { pixels, tolerance: edgeTolerance(pixels, this.width, this.height) };
   }
 
   /** Changed areas, starting from the largest one that touches the board. */

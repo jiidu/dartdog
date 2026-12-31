@@ -8,6 +8,7 @@ import {
 } from '../../js/vision/calibration.js';
 import { createLift, isTooStraight } from '../../js/vision/camera-pose.js';
 import { project } from '../../js/vision/homography.js';
+import { levelAt } from '../../js/vision/steady.js';
 import { DartTracker } from '../../js/vision/tracker.js';
 
 const WIDTH = 960;
@@ -105,6 +106,42 @@ function settle(tracker, ...scene) {
   const events = [];
   for (let i = 0; i < FRAMES_TO_SETTLE; i += 1) {
     events.push(tracker.process(frame(...scene)));
+  }
+  return events
+    .filter(Boolean)
+    .map((event) => (event.hit ? hitLabel(event.hit) : event.type));
+}
+
+/** The picture of a camera that has turned around its axis and moved `shift` pixels aside. */
+function turned(image, degrees, shift) {
+  const MARGIN = 2;
+  const cos = Math.cos((degrees * Math.PI) / 180);
+  const sin = Math.sin((degrees * Math.PI) / 180);
+  const result = image.slice();
+  for (let row = 0; row < HEIGHT; row += 1) {
+    for (let column = 0; column < WIDTH; column += 1) {
+      const x = column - WIDTH / 2 - shift;
+      const y = row - HEIGHT / 2;
+      const fromX = WIDTH / 2 + x * cos + y * sin;
+      const fromY = HEIGHT / 2 - x * sin + y * cos;
+      const isInside =
+        Math.min(fromX, fromY) >= MARGIN &&
+        fromX < WIDTH - MARGIN &&
+        fromY < HEIGHT - MARGIN;
+      if (isInside) {
+        setPixel(result, column, row, levelAt(image, WIDTH, 0, fromX, fromY));
+      }
+    }
+  }
+  return result;
+}
+
+/** Long enough for two looks, because the first one only finds the new place of the board. */
+function settleTurned(tracker, { degrees, shift }, darts) {
+  const FRAMES = 14;
+  const events = [];
+  for (let i = 0; i < FRAMES; i += 1) {
+    events.push(tracker.process(turned(frame(darts), degrees, shift)));
   }
   return events
     .filter(Boolean)
@@ -227,4 +264,21 @@ test('accuracy over the whole board', () => {
     }
   }
   assert.deepEqual(misses, []);
+});
+
+test('a trembling stand does not score or spoil the next dart', () => {
+  const tracker = readyTracker();
+  const trembled = { degrees: 0, shift: 0.6 };
+  assert.deepEqual(settleTurned(tracker, trembled, []), []);
+  assert.deepEqual(settleTurned(tracker, trembled, [T20]), ['T20']);
+});
+
+test('the game goes on after the camera has been bumped', () => {
+  const tracker = readyTracker();
+  assert.deepEqual(settle(tracker, [T20]), ['T20']);
+  const bumped = { degrees: 1.2, shift: 5 };
+  assert.deepEqual(settleTurned(tracker, bumped, [T20]), ['moved']);
+  assert.deepEqual(settleTurned(tracker, bumped, [T20, D6]), ['D6']);
+  assert.deepEqual(settleTurned(tracker, bumped, []), ['takeout']);
+  assert.deepEqual(settleTurned(tracker, bumped, [S3]), ['3']);
 });

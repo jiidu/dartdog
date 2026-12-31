@@ -2,10 +2,12 @@ import { areSoundsMuted, muteSounds } from '../sound.js';
 import { load, save } from '../storage.js';
 import { findBoard, rotateHandles } from '../vision/board-finder.js';
 import {
+  CALIBRATION_MARKS,
   defaultHandles,
   isValidHandles,
   mappingFromHandles,
 } from '../vision/calibration.js';
+import { project } from '../vision/homography.js';
 import { isTooStraight } from '../vision/camera-pose.js';
 import { Camera } from '../vision/camera.js';
 import { DartTracker } from '../vision/tracker.js';
@@ -13,6 +15,8 @@ import { drawOverlay } from './camera-overlay.js';
 import { h } from './dom.js';
 
 const FRAME_INTERVAL_MS = 100;
+/** Long enough to be read between the throws. */
+const MOVED_NOTICE_MS = 6000;
 /** A camera needs a moment to adjust its exposure, so the board is searched several times. */
 const SEARCH_INTERVAL_MS = 400;
 /** In time and not in attempts, so that a slow device does not keep the player waiting. */
@@ -35,7 +39,9 @@ const STATUS_TEXT = {
   moving: 'Movement at the board…',
   takeout: 'Pull the darts out.',
   blocked:
-    'Something is in front of the board, or the camera has moved. Align again if needed.',
+    'The board is not seen. Move away from the front of it, or turn the camera back if it has moved.',
+  moved:
+    'The camera moved, and the board was found again. If a dart was missed, enter it by hand.',
 };
 
 const ERROR_TEXT = {
@@ -62,6 +68,7 @@ export function createCameraPanel({ onDart, onFallen, onTakeout, onBlocked }) {
   let tips = [];
   let timer = null;
   let searchTimer = null;
+  let movedNoticeEnd = 0;
 
   const status = h('p', { class: 'camera-status', role: 'status' });
   const deviceSelect = h('select', {
@@ -219,12 +226,27 @@ export function createCameraPanel({ onDart, onFallen, onTakeout, onBlocked }) {
     } else if (event?.type === 'takeout') {
       tips = [];
       onTakeout();
+    } else if (event?.type === 'moved') {
+      followCamera(event);
     }
     if (event) {
       syncTracker();
       redraw();
     }
-    showStatus(STATUS_TEXT[tracker.status]);
+    const isNoticeShown =
+      tracker.status === 'ready' && performance.now() < movedNoticeEnd;
+    showStatus(isNoticeShown ? STATUS_TEXT.moved : STATUS_TEXT[tracker.status]);
+  }
+
+  /** The tracker has already followed a bumped camera; the drawn lines must do the same. */
+  function followCamera({ movement, mapping }) {
+    handles = CALIBRATION_MARKS.map(({ board }) => {
+      const { x, y } = project(mapping.boardToFrame, board);
+      return { x: x / camera.width, y: y / camera.height };
+    });
+    save('calibration', handles);
+    tips = tips.map((tip) => project(movement, tip));
+    movedNoticeEnd = performance.now() + MOVED_NOTICE_MS;
   }
 
   /** When the visit is over, the darts still in the board must not score for the next player. */
