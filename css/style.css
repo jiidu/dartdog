@@ -1,0 +1,444 @@
+/* Colours come from a real board: sisal, black, red and green. */
+:root {
+  --background: #15181a;
+  --panel: #20252a;
+  --button: #2f363c;
+  --button-hover: #3b444b;
+  --text: #f4ecd8;
+  --muted: #b3ab99;
+  --red: #c62f35;
+  --green: #1e7a4c;
+  --highlight: #ffd23f;
+  --gap: 0.75rem;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--text);
+  font-family: system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+h1,
+h2,
+h3,
+p,
+dl,
+dd {
+  margin: 0;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button,
+select {
+  min-height: 2.75rem;
+  padding: 0.5rem 0.9rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: var(--button);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+button:hover:enabled {
+  background: var(--button-hover);
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+button.primary,
+button.primary:hover:enabled {
+  background: var(--green);
+  font-weight: 700;
+}
+
+:focus-visible {
+  outline: 3px solid var(--highlight);
+  outline-offset: 2px;
+}
+
+.panel {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: var(--gap);
+  padding: 1rem;
+  border-radius: 0.75rem;
+  background: var(--panel);
+}
+
+.note,
+.details,
+.camera-status {
+  color: var(--muted);
+}
+
+.button-row,
+.chips,
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* Setup */
+
+.setup {
+  display: grid;
+  gap: 1rem;
+  max-width: 60rem;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+.setup-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: 1rem;
+}
+
+.start {
+  min-height: 3.5rem;
+  font-size: 1.25rem;
+}
+
+.player-list {
+  display: grid;
+  gap: 0.5rem;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.player-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 1.15rem;
+}
+
+.add-player {
+  display: flex;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.add-player input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--muted);
+  border-radius: 0.5rem;
+  background: var(--background);
+}
+
+fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  margin-bottom: 0.35rem;
+  padding: 0;
+}
+
+.choices label {
+  position: relative;
+  cursor: pointer;
+}
+
+.choices input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.choices span {
+  display: grid;
+  place-items: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0 0.8rem;
+  border-radius: 0.5rem;
+  background: var(--button);
+}
+
+.choices input:checked + span {
+  background: var(--green);
+  font-weight: 700;
+}
+
+.choices input:focus-visible + span {
+  outline: 3px solid var(--highlight);
+  outline-offset: 2px;
+}
+
+/* Play */
+
+.play {
+  display: grid;
+  gap: 1rem;
+  max-width: 90rem;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+.summary,
+.controls {
+  display: grid;
+  align-content: start;
+  gap: var(--gap);
+  min-width: 0;
+}
+
+@media (min-width: 60rem) {
+  .play {
+    grid-template-columns: 1.2fr 1fr;
+  }
+}
+
+.scoreboard {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+  gap: var(--gap);
+}
+
+.player {
+  padding: 0.75rem 1rem;
+  border: 3px solid transparent;
+  border-radius: 0.75rem;
+  background: var(--panel);
+}
+
+.player.current {
+  border-color: var(--highlight);
+}
+
+.player h2 {
+  overflow: hidden;
+  font-size: 1.15rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Has to be readable from the throwing line, more than two metres away. */
+.figure {
+  font-size: clamp(3.25rem, 9vw, 7rem);
+  font-weight: 800;
+  line-height: 1.05;
+}
+
+.details {
+  font-size: 0.9rem;
+}
+
+.marks {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  margin: 0.4rem 0;
+  text-align: center;
+}
+
+.marks dt {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.marks dd {
+  font-size: 1.25rem;
+}
+
+.visit {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  border-radius: 0.75rem;
+  background: var(--panel);
+}
+
+.darts {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.5rem;
+}
+
+.dart {
+  display: grid;
+  place-items: center;
+  min-height: 3rem;
+  border-radius: 0.5rem;
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+
+.dart.empty {
+  border: 2px dashed var(--button-hover);
+  color: var(--muted);
+}
+
+.dart[aria-pressed='true'] {
+  outline: 3px solid var(--highlight);
+}
+
+.total {
+  align-self: center;
+  font-size: 1.75rem;
+  font-weight: 800;
+  text-align: right;
+}
+
+.hint {
+  min-height: 1.5em;
+  color: var(--highlight);
+  font-size: 1.15rem;
+}
+
+/* Always takes its space, so that the buttons below do not jump between darts. */
+.last-visit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  color: var(--muted);
+}
+
+.last-visit .dart {
+  min-height: 2.75rem;
+  font-size: 1rem;
+}
+
+.winner h3 {
+  font-size: 2rem;
+}
+
+.pad {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.pad-row {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 0.5rem;
+}
+
+.pad-numbers {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0.5rem;
+}
+
+.pad button {
+  min-height: 3.25rem;
+  padding: 0.25rem;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.pad .special {
+  font-size: 1rem;
+}
+
+.multiplier.m2[aria-pressed='true'] {
+  background: var(--red);
+}
+
+.multiplier.m3[aria-pressed='true'] {
+  background: var(--green);
+}
+
+details > summary {
+  padding: 0.75rem 0;
+  cursor: pointer;
+}
+
+.board {
+  display: block;
+  width: 100%;
+  max-width: 34rem;
+  margin: 0 auto;
+  cursor: crosshair;
+  touch-action: manipulation;
+}
+
+.board path,
+.board circle:not(.surround) {
+  stroke: #9a9a92;
+  stroke-width: 1;
+}
+
+.board .surround {
+  fill: #0b0c0d;
+}
+
+.board .dark {
+  fill: #1c1c1c;
+}
+
+.board .light {
+  fill: #e9d9b0;
+}
+
+.board .red {
+  fill: var(--red);
+}
+
+.board .green {
+  fill: var(--green);
+}
+
+.board text {
+  fill: var(--text);
+  font-size: 26px;
+  font-weight: 700;
+  dominant-baseline: central;
+  text-anchor: middle;
+}
+
+/* Camera */
+
+.picture {
+  position: relative;
+  width: 100%;
+}
+
+.picture video {
+  display: block;
+  width: 100%;
+  border-radius: 0.5rem;
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+.camera select {
+  max-width: 100%;
+}

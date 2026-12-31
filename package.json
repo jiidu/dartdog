@@ -1,0 +1,18 @@
+{
+  "name": "dartdog",
+  "version": "0.1.0",
+  "description": "Darts scoreboard for the browser with optional camera scoring",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "http-server . -a localhost -p 8080 -c-1",
+    "test": "node --test \"tests/unit/*.test.js\"",
+    "test:e2e": "playwright test",
+    "format": "prettier --write ."
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "http-server": "^14.1.1",
+    "prettier": "^3.10.3"
+  }
+}

@@ -1,0 +1,178 @@
+import { hitLabel, hitValue } from '../board.js';
+import {
+  DARTS_PER_VISIT,
+  addDart,
+  correctDart,
+  correctableVisit,
+  endVisitWithMisses,
+  replay,
+  undoDart,
+} from '../match.js';
+import { createCameraPanel } from './camera-panel.js';
+import { h } from './dom.js';
+import { createBoardInput, createNumberPad } from './score-input.js';
+import { renderScoreboard } from './scoreboard.js';
+
+export function createPlayView({ initialMatch, onChange, onRematch, onExit }) {
+  let match = initialMatch;
+  let correctedDart = null;
+
+  const summary = h('div', { class: 'summary' });
+  const camera = createCameraPanel({
+    onDart: (hit) => update(addDart(match, hit)),
+    onTakeout: () => {
+      // Darts that never reached the board are not seen, so the rest of the visit is misses.
+      if (replay(match).visit.hits.length > 0) {
+        update(endVisitWithMisses(match));
+      }
+    },
+  });
+
+  const undoButton = actionButton('Kumoa', () => update(undoDart(match)));
+  const endVisitButton = actionButton('Loput ohi', () =>
+    update(endVisitWithMisses(match)),
+  );
+  const exitButton = actionButton('Lopeta peli', () => {
+    const isUnfinished = match.darts.length > 0 && replay(match).winner === null;
+    if (!isUnfinished || window.confirm('Lopetetaanko keskeneräinen peli?')) {
+      onExit();
+    }
+  });
+
+  function enterHit(hit) {
+    update(
+      correctedDart === null
+        ? addDart(match, hit)
+        : correctDart(match, correctedDart, hit),
+    );
+  }
+
+  function update(nextMatch) {
+    match = nextMatch;
+    correctedDart = null;
+    onChange(match);
+    render();
+  }
+
+  function selectForCorrection(index) {
+    correctedDart = correctedDart === index ? null : index;
+    render();
+  }
+
+  function render() {
+    const state = replay(match);
+    summary.replaceChildren(
+      renderScoreboard(state),
+      state.winner === null
+        ? renderVisit(state, correctedDart, selectForCorrection)
+        : renderWinner(state, onRematch),
+    );
+    undoButton.disabled = match.darts.length === 0;
+    endVisitButton.disabled = state.winner !== null;
+    camera.setVisitOpen(state.visit.hits.length > 0);
+  }
+
+  render();
+  return {
+    element: h(
+      'main',
+      { class: 'play' },
+      summary,
+      h(
+        'div',
+        { class: 'controls' },
+        h('div', { class: 'button-row' }, undoButton, endVisitButton, exitButton),
+        createNumberPad(enterHit),
+        h(
+          'details',
+          {},
+          h('summary', {}, 'Merkitse taulusta'),
+          createBoardInput(enterHit),
+        ),
+        camera.element,
+      ),
+    ),
+    destroy: camera.stop,
+  };
+}
+
+function actionButton(label, onclick) {
+  return h('button', { type: 'button', onclick }, label);
+}
+
+function renderVisit(state, correctedDart, onSelect) {
+  const { visit, lastVisit, players, config } = state;
+  const player = players[visit.player];
+  const dartsLeft = DARTS_PER_VISIT - visit.hits.length;
+  const isCurrentCorrectable = correctableVisit(state) === visit;
+  const slots = Array.from({ length: DARTS_PER_VISIT }, (_, index) =>
+    visit.hits[index]
+      ? dartButton(
+          visit.hits[index],
+          index,
+          isCurrentCorrectable && correctedDart,
+          onSelect,
+        )
+      : h('span', { class: 'dart empty' }, '–'),
+  );
+  const hint =
+    correctedDart === null
+      ? state.game.hint(player.game, config.options, dartsLeft)
+      : 'Merkitse oikea tulos valitun tilalle';
+  return h(
+    'section',
+    { class: 'visit' },
+    h('h3', {}, `Vuorossa ${player.name}`),
+    h(
+      'div',
+      { class: 'darts' },
+      slots,
+      h('span', { class: 'total' }, `${visitTotal(visit)}`),
+    ),
+    h('p', { class: 'hint', role: 'status' }, hint),
+    lastVisit && !isCurrentCorrectable
+      ? renderLastVisit(lastVisit, players, correctedDart, onSelect)
+      : h('div', { class: 'last-visit' }),
+  );
+}
+
+function renderLastVisit(visit, players, correctedDart, onSelect) {
+  const result = visit.isBust ? 'yli, ei pisteitä' : `yhteensä ${visitTotal(visit)}`;
+  return h(
+    'div',
+    { class: 'last-visit' },
+    h('span', {}, `${players[visit.player].name}, ${result}:`),
+    visit.hits.map((hit, index) => dartButton(hit, index, correctedDart, onSelect)),
+  );
+}
+
+function dartButton(hit, index, correctedDart, onSelect) {
+  return h(
+    'button',
+    {
+      type: 'button',
+      class: 'dart',
+      'aria-label': `Korjaa ${hitLabel(hit)}`,
+      'aria-pressed': `${index === correctedDart}`,
+      onclick: () => onSelect(index),
+    },
+    hitLabel(hit),
+  );
+}
+
+function visitTotal(visit) {
+  return visit.hits.reduce((sum, hit) => sum + hitValue(hit), 0);
+}
+
+function renderWinner(state, onRematch) {
+  return h(
+    'section',
+    { class: 'visit winner', role: 'status' },
+    h('h3', {}, `${state.players[state.winner].name} voitti!`),
+    h(
+      'button',
+      { type: 'button', class: 'primary', onclick: onRematch },
+      'Uusi peli samoilla',
+    ),
+  );
+}

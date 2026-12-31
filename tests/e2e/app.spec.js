@@ -1,0 +1,180 @@
+import { expect, test } from '@playwright/test';
+import { polarToPoint } from '../../js/board.js';
+import { CALIBRATION_MARKS } from '../../js/vision/calibration.js';
+
+const score = (page, name) =>
+  page.locator('.player', { hasText: name }).locator('.figure');
+const press = (page, name) => page.getByRole('button', { name, exact: true }).click();
+
+async function startGame(page, ...names) {
+  await page.goto('/');
+  for (const name of names) {
+    await page.getByLabel('Pelaajan nimi').fill(name);
+    await press(page, 'Lisää');
+  }
+  await press(page, 'Aloita peli');
+}
+
+test('scoring by hand, correction, undo and reload', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await startGame(page, 'Matti', 'Liisa');
+
+  await press(page, 'Tripla');
+  await press(page, '20');
+  await press(page, '5');
+  await expect(score(page, 'Matti')).toHaveText('436');
+  await press(page, 'Bull 50');
+  await expect(score(page, 'Matti')).toHaveText('386');
+  await expect(page.getByText('Vuorossa Liisa')).toBeVisible();
+
+  await press(page, 'Korjaa 5');
+  await press(page, 'Minibull 25');
+  await expect(score(page, 'Matti')).toHaveText('366');
+
+  await press(page, 'Tupla');
+  await press(page, '13');
+  await expect(score(page, 'Liisa')).toHaveText('475');
+  await press(page, 'Kumoa');
+  await expect(score(page, 'Liisa')).toHaveText('501');
+
+  await page.reload();
+  await expect(score(page, 'Matti')).toHaveText('366');
+  expect(errors).toEqual([]);
+});
+
+test('scoring from the board picture', async ({ page }) => {
+  await startGame(page, 'Matti');
+  await page.getByText('Merkitse taulusta').click();
+  const board = page.locator('.board');
+  await board.scrollIntoViewIfNeeded();
+  const box = await board.boundingBox();
+  const treble20 = 0.5 - 103 / 451;
+  await board.click({ position: { x: box.width / 2, y: box.height * treble20 } });
+  await expect(score(page, 'Matti')).toHaveText('441');
+});
+
+test('all games start and fit a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  for (const game of ['X01', 'Cricket', 'Kello']) {
+    await page.goto('/');
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+    await page.getByLabel('Pelaajan nimi').fill('Matti');
+    await press(page, 'Lisää');
+    await page.getByLabel(game, { exact: true }).check();
+    await press(page, 'Aloita peli');
+    await press(page, '1');
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
+    await page.screenshot({ path: `test-results/phone-${game}.png`, fullPage: true });
+    expect(overflow).toBeLessThanOrEqual(0);
+  }
+});
+
+/** Board millimetres to a position in the simulated 1280 x 720 picture, seen at a slant. */
+const SKEW = { a: 1.5, b: 0.15, c: -0.2, d: 1.75, x: 640, y: 350 };
+const toPicture = ({ x, y }) => ({
+  x: SKEW.a * x + SKEW.c * y + SKEW.x,
+  y: SKEW.b * x + SKEW.d * y + SKEW.y,
+});
+
+/** Replaces the camera with a canvas that shows a board and the darts in window.sceneDarts. */
+function installFakeCamera() {
+  window.sceneDarts = [];
+  const canvas = document.createElement('canvas');
+  canvas.width = 1280;
+  canvas.height = 720;
+  const context = canvas.getContext('2d');
+  const draw = () => {
+    context.fillStyle = '#555';
+    context.fillRect(0, 0, 1280, 720);
+    context.save();
+    context.transform(1.5, 0.15, -0.2, 1.75, 640, 350);
+    for (let i = 0; i < 20; i += 1) {
+      const start = ((i * 18 - 99) * Math.PI) / 180;
+      context.fillStyle = i % 2 ? '#e9d9b0' : '#1c1c1c';
+      context.beginPath();
+      context.moveTo(0, 0);
+      context.arc(0, 0, 170, start, start + Math.PI / 10);
+      context.fill();
+    }
+    context.restore();
+    for (const { x, y } of window.sceneDarts) {
+      context.strokeStyle = '#3a78ff';
+      context.lineCap = 'butt';
+      context.lineWidth = 6;
+      context.beginPath();
+      context.moveTo(x, y);
+      context.lineTo(x + 90, y - 70);
+      context.stroke();
+      context.lineWidth = 30;
+      context.beginPath();
+      context.moveTo(x + 90, y - 70);
+      context.lineTo(x + 130, y - 101);
+      context.stroke();
+    }
+    requestAnimationFrame(draw);
+  };
+  draw();
+  navigator.mediaDevices.getUserMedia = async () => canvas.captureStream(30);
+}
+
+test('camera: calibrate, score three darts, take out, miss', async ({ page }) => {
+  await page.addInitScript(installFakeCamera);
+  await page.setViewportSize({ width: 1300, height: 1400 });
+  await startGame(page, 'Matti', 'Liisa');
+  await press(page, 'Käynnistä kamera');
+  await expect(page.getByRole('button', { name: 'Kohdistus valmis' })).toBeVisible();
+  const overlay = page.locator('.overlay');
+  await overlay.scrollIntoViewIfNeeded();
+
+  const { width, height, ...corner } = await overlay.boundingBox();
+  for (const mark of CALIBRATION_MARKS) {
+    // Same default position as in defaultHandles.
+    const from = {
+      x: 0.5 + ((mark.board.x / 170) * 0.38) / (16 / 9),
+      y: 0.5 + (mark.board.y / 170) * 0.38,
+    };
+    const to = toPicture(mark.board);
+    await page.mouse.move(corner.x + from.x * width, corner.y + from.y * height);
+    await page.mouse.down();
+    await page.mouse.move(
+      corner.x + (to.x / 1280) * width,
+      corner.y + (to.y / 720) * height,
+      {
+        steps: 4,
+      },
+    );
+    await page.mouse.up();
+  }
+  await press(page, 'Kohdistus valmis');
+  const status = page.locator('.camera-status');
+  await expect(status).toContainText('Valmis');
+
+  const setDarts = (darts) =>
+    page.evaluate((scene) => {
+      window.sceneDarts = scene;
+    }, darts.map(toPicture));
+  const treble20 = polarToPoint(103, 0);
+  const double11 = polarToPoint(166, 270);
+  const single3 = polarToPoint(130, 180);
+
+  await setDarts([treble20]);
+  await expect(score(page, 'Matti')).toHaveText('441');
+  await setDarts([treble20, double11]);
+  await expect(score(page, 'Matti')).toHaveText('419');
+  await setDarts([treble20, double11, single3]);
+  await expect(score(page, 'Matti')).toHaveText('416');
+  await expect(status).toContainText('Irrota');
+  await page.screenshot({ path: 'test-results/camera.png' });
+
+  await setDarts([]);
+  await expect(status).toContainText('Valmis');
+  await expect(score(page, 'Liisa')).toHaveText('501');
+  await setDarts([single3]);
+  await expect(score(page, 'Liisa')).toHaveText('498');
+  await setDarts([]);
+  await expect(page.getByText('Vuorossa Matti')).toBeVisible();
+});
