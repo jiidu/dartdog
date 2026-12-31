@@ -21,6 +21,10 @@ import { Steadier, edgeTolerance } from './steady.js';
 const MIN_DART_SHARE = 0.0008;
 const MAX_DART_SHARE = 0.08;
 const MOTION_SHARE = 0.0004;
+/** The largest piece of a dart has at least this share of the smallest dart. */
+const MAIN_PIECE_SHARE = 0.4;
+/** Pieces of one dart are at most this far from each other, as a share of the board's radius. */
+const DART_REACH_SHARE = 0.35;
 
 /**
  * A pixel has changed when it differs by several times the noise of this camera in this light.
@@ -87,6 +91,7 @@ export class DartTracker {
     this.dartRegion = dartRegion(width, height, this.view);
     this.minDart = this.region.length * MIN_DART_SHARE;
     this.maxDart = this.region.length * MAX_DART_SHARE;
+    this.dartReach = Math.sqrt(this.region.length / Math.PI) * DART_REACH_SHARE;
     this.steadier = new Steadier(width, height, this.region);
   }
 
@@ -294,7 +299,7 @@ export class DartTracker {
     }
     this.status = 'ready';
     const groups = this.dartGroups(difference, fromEmpty);
-    if (groups.length === 0 || groups[0].length < this.minDart) {
+    if (!this.isLargeEnough(groups)) {
       if (!this.hasDarts) {
         // Follow slow changes in the light.
         this.acceptEmptyBoard(image);
@@ -325,6 +330,23 @@ export class DartTracker {
 
   toReference(pixels) {
     return { pixels, tolerance: edgeTolerance(pixels, this.width, this.height) };
+  }
+
+  /**
+   * A dart over fields of its own colour shows only in pieces, so the ones around the largest are
+   * counted with it. Noise is spread over the board and has no large piece.
+   */
+  isLargeEnough(groups) {
+    if (groups.length === 0 || groups[0].length < this.minDart * MAIN_PIECE_SHARE) {
+      return false;
+    }
+    const middle = middleOf(groups[0]);
+    const nearby = groups.filter((group) => {
+      const { x, y } = middleOf(group);
+      const isPiece = group.length >= MIN_PIECE_PIXELS;
+      return isPiece && Math.hypot(x - middle.x, y - middle.y) < this.dartReach;
+    });
+    return nearby.reduce((sum, group) => sum + group.length, 0) >= this.minDart;
   }
 
   /** Changed areas, starting from the largest one that touches the board. */
@@ -382,4 +404,9 @@ function boardRegion(width, height, frameToBoard, boardToFrame) {
     }
   }
   return Uint32Array.from(indices);
+}
+
+function middleOf(group) {
+  const sum = (key) => group.reduce((total, pixel) => total + pixel[key], 0);
+  return { x: sum('x') / group.length, y: sum('y') / group.length };
 }

@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { hitLabel, polarToPoint } from '../../js/board.js';
+import { hitLabel, pointToHit, polarToPoint } from '../../js/board.js';
 import {
   CALIBRATION_MARKS,
   defaultHandles,
   mappingFromHandles,
 } from '../../js/vision/calibration.js';
 import { createLift, isTooStraight } from '../../js/vision/camera-pose.js';
+import { findTip } from '../../js/vision/dart-shape.js';
 import { project } from '../../js/vision/homography.js';
 import { levelAt } from '../../js/vision/steady.js';
 import { DartTracker } from '../../js/vision/tracker.js';
@@ -257,6 +258,55 @@ test('darts that lean or hang are scored where their point is', () => {
   assert.deepEqual(settle(readyTracker(), [{ ...T20, lean: HANGING }]), ['T20']);
   assert.deepEqual(settle(readyTracker(), [{ ...T20, lean: UP }]), ['T20']);
   assert.deepEqual(settle(readyTracker(), [{ ...S3, lean: UP }]), ['3']);
+});
+
+test('a larger but weaker change at the rim is not taken for the dart', () => {
+  const RIM_PIXELS = 40;
+  const changes = new Map();
+  const mark = ({ x, y }, radius, change) => {
+    const pixels = [];
+    for (let row = Math.round(y) - radius; row <= y + radius; row += 1) {
+      for (let column = Math.round(x) - radius; column <= x + radius; column += 1) {
+        changes.set(row * WIDTH + column, change);
+        pixels.push({ x: column, y: row });
+      }
+    }
+    return pixels;
+  };
+  const rim = mark(project(mapping.boardToFrame, { x: 0, y: 235 }), RIM_PIXELS, 25);
+  const dart = Array.from({ length: 145 }, (_, height) =>
+    mark(lift(T20, height), height < 110 ? 2 : 9, 90),
+  ).flat();
+  const difference = {
+    at: (pixel) => changes.get(pixel) ?? 0,
+    isShadow: () => false,
+  };
+  const view = {
+    width: WIDTH,
+    height: HEIGHT,
+    frameToBoard: mapping.frameToBoard,
+    lift,
+  };
+  const { tip } = findTip([rim, dart], { difference, threshold: 14 }, view);
+  assert.equal(hitLabel(pointToHit(project(mapping.frameToBoard, tip))), 'T20');
+});
+
+test('a dart that shows only in pieces is large enough, but scattered noise is not', () => {
+  const tracker = readyTracker();
+  const half = Math.ceil(tracker.minDart * 0.5);
+  const pieceAt = (x, y, size = half) =>
+    Array.from({ length: size }, (_, index) => ({ x: x + (index % 10), y }));
+  assert.equal(tracker.isLargeEnough([pieceAt(400, 200)]), false);
+  assert.equal(
+    tracker.isLargeEnough([pieceAt(400, 200), pieceAt(420, 210), pieceAt(440, 220)]),
+    true,
+  );
+  assert.equal(
+    tracker.isLargeEnough([pieceAt(400, 60), pieceAt(300, 400), pieceAt(600, 400)]),
+    false,
+  );
+  const specks = Array.from({ length: 40 }, (_, index) => pieceAt(400 + index, 200, 10));
+  assert.equal(tracker.isLargeEnough(specks), false);
 });
 
 test('accuracy over the whole board', () => {

@@ -7,6 +7,11 @@ const COLORS = [0, 1, 2];
 const DARKEST_SHADOW = 0.42;
 /** How much the darkening may differ between the colour channels of a shadow. */
 const SHADOW_COLOR_TOLERANCE = 0.09;
+/**
+ * A colour channel this bright may be cut off at its largest value. Then it hides how much light
+ * there really is, and a shadow seems to have a colour.
+ */
+const OVEREXPOSED_LEVEL = 250;
 /** On darker surfaces than this a shadow cannot be told from other small changes. */
 const MIN_SHADED_LEVEL = 45;
 
@@ -138,11 +143,15 @@ export class ColorDifference {
     if (Math.min(reference[i], reference[i + 1], reference[i + 2]) < MIN_SHADED_LEVEL) {
       return false;
     }
-    const red = (image[i] - this.redShift) / reference[i];
-    const green = (image[i + 1] - this.greenShift) / reference[i + 1];
-    const blue = (image[i + 2] - this.blueShift) / reference[i + 2];
-    const lowest = Math.min(red, green, blue);
-    const highest = Math.max(red, green, blue);
+    const shares = [this.redShift, this.greenShift, this.blueShift]
+      .map((shift, channel) => ({
+        share: (image[i + channel] - shift) / reference[i + channel],
+        isMeasured: reference[i + channel] < OVEREXPOSED_LEVEL,
+      }))
+      .filter(({ isMeasured }) => isMeasured)
+      .map(({ share }) => share);
+    const lowest = Math.min(...shares);
+    const highest = Math.max(...shares);
     return (
       lowest > DARKEST_SHADOW && highest < 1 && highest - lowest < SHADOW_COLOR_TOLERANCE
     );
