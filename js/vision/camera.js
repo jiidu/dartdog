@@ -57,13 +57,15 @@ export class Camera {
     return devices.filter((device) => device.kind === 'videoinput');
   }
 
-  grabGray() {
+  /** RGBA pixels as ImageData. */
+  grabColor() {
     const { width, height } = this;
     this.context.drawImage(this.video, 0, 0, width, height);
-    return toBlurredGray(
-      this.context.getImageData(0, 0, width, height).data,
-      width,
-      height,
-    );
+    return this.context.getImageData(0, 0, width, height);
+  }
+
+  grabGray() {
+    const { data, width, height } = this.grabColor();
+    return toBlurredGray(data, width, height);
   }
 }

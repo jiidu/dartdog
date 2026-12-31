@@ -12,7 +12,7 @@ const RINGS = [
 ];
 const RING_STEP_DEGREES = 6;
 const WIRE_COLOR = '#4de1ff';
-const HANDLE_COLOR = '#ffd23f';
+const HANDLE_COLOR = '#f58a1f';
 const TIP_COLOR = '#ff4fa3';
 
 /** Draws the calibrated wires, the draggable handles and the detected tips on the picture. */

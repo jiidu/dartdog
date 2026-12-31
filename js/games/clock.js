@@ -4,6 +4,7 @@ const LAST_NUMBER = 20;
 
 export const clock = {
   id: 'clock',
+  icon: '🕐',
   name: 'Around the clock',
   description: 'Hit 1–20 in order and finish on the bull.',
   statLabel: 'Per turn',
@@ -43,6 +44,15 @@ export const clock = {
   mainFigure(state) {
     const target = currentTarget(state);
     return target === BULL ? 'Bull' : `${target}`;
+  },
+
+  visitCall(before, after) {
+    const steps = after.reached - before.reached;
+    return steps === 0 ? 'No score' : `${steps} hit`;
+  },
+
+  needCall(state) {
+    return `aim for ${this.mainFigure(state)}`;
   },
 
   hint(state) {

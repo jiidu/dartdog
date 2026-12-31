@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { polarToPoint } from '../../js/board.js';
-import { VERSION } from '../../js/version.js';
+import { AUTHOR, VERSION } from '../../js/version.js';
 import { CALIBRATION_MARKS } from '../../js/vision/calibration.js';
 
 const score = (page, name) =>
@@ -21,7 +21,7 @@ test('scoring by hand, correction, undo and reload', async ({ page }) => {
   page.on('pageerror', (error) => errors.push(error.message));
   await startGame(page, 'Matti', 'Liisa');
 
-  await expect(page.locator('.app-header')).toContainText(`v${VERSION} by jiidu`);
+  await expect(page.locator('.app-header')).toContainText(`v${VERSION} By ${AUTHOR}`);
   await press(page, '3x');
   await press(page, '20');
   await press(page, '5');
@@ -66,7 +66,7 @@ for (const game of ['X01', 'Cricket', 'Around the clock']) {
       await page.getByLabel('Player name').fill(name);
       await press(page, 'Add');
     }
-    await page.getByLabel(game, { exact: true }).check();
+    await page.getByRole('radio', { name: game, exact: true }).check();
     await expect(page.locator('#app')).not.toContainText('false');
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
@@ -87,17 +87,40 @@ for (const game of ['X01', 'Cricket', 'Around the clock']) {
   });
 }
 
+test('results are spoken unless the sound is off', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.spoken = [];
+    window.speechSynthesis.speak = (utterance) => window.spoken.push(utterance.text);
+  });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/');
+  await page.screenshot({ path: 'test-results/setup-desktop.png' });
+  await startGame(page, 'Matti', 'Liisa');
+  await press(page, '3x');
+  for (const number of ['20', '5', '1']) {
+    await press(page, number);
+  }
+  await press(page, 'Sound on');
+  await press(page, 'End turn');
+  await press(page, 'Sound off');
+  await press(page, 'End turn');
+  expect(await page.evaluate(() => window.spoken)).toEqual(['66', 'No score']);
+});
+
 test('a checkout is suggested and follows the darts', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   await page.goto('/');
   await page.getByLabel('Player name').fill('Matti');
   await press(page, 'Add');
-  await page.getByLabel('170', { exact: true }).check();
+  await page.getByRole('radio', { name: '170', exact: true }).check();
   await press(page, 'Start game');
   const hint = page.locator('.hint');
   await expect(hint).toHaveText('Checkout T20 T20 Bull');
   await page.screenshot({ path: 'test-results/checkout.png' });
+  await press(page, '2x');
+  await page.screenshot({ path: 'test-results/double.png' });
   await press(page, '3x');
+  await page.screenshot({ path: 'test-results/treble.png' });
   await press(page, '20');
   await expect(hint).toHaveText('Checkout T20 Bull');
   await press(page, '5');
@@ -108,7 +131,7 @@ test('the winner is announced', async ({ page }) => {
   await page.goto('/');
   await page.getByLabel('Player name').fill('Matti');
   await press(page, 'Add');
-  await page.getByLabel('101', { exact: true }).check();
+  await page.getByRole('radio', { name: '101', exact: true }).check();
   await press(page, 'Start game');
   await press(page, '3x');
   await press(page, '17');
@@ -141,25 +164,41 @@ const toPicture = ({ x, y }) => ({
 });
 
 /** Replaces the camera with a canvas that shows a board and the darts in window.sceneDarts. */
-function installFakeCamera() {
+function installFakeCamera(isColored) {
   window.sceneDarts = [];
   const canvas = document.createElement('canvas');
   canvas.width = 1280;
   canvas.height = 720;
   const context = canvas.getContext('2d');
+  const fillCircle = (radius, color) => {
+    context.fillStyle = color;
+    context.beginPath();
+    context.arc(0, 0, radius, 0, Math.PI * 2);
+    context.fill();
+  };
+  const fillSectors = (radius, even, odd) => {
+    for (let i = 0; i < 20; i += 1) {
+      const start = ((i * 18 - 99) * Math.PI) / 180;
+      context.fillStyle = i % 2 ? odd : even;
+      context.beginPath();
+      context.moveTo(0, 0);
+      context.arc(0, 0, radius, start, start + Math.PI / 10);
+      context.fill();
+    }
+  };
   const draw = () => {
     context.fillStyle = '#555';
     context.fillRect(0, 0, 1280, 720);
     context.save();
     context.transform(1.5, 0.15, -0.2, 1.75, 640, 350);
-    for (let i = 0; i < 20; i += 1) {
-      const start = ((i * 18 - 99) * Math.PI) / 180;
-      context.fillStyle = i % 2 ? '#e9d9b0' : '#1c1c1c';
-      context.beginPath();
-      context.moveTo(0, 0);
-      context.arc(0, 0, 170, start, start + Math.PI / 10);
-      context.fill();
-    }
+    const [even, odd] = isColored ? ['#af282d', '#196941'] : ['#1c1c1c', '#e9d9b0'];
+    fillCircle(225, '#1c1c1c');
+    fillSectors(170, even, odd);
+    fillSectors(162, '#1c1c1c', '#e9d9b0');
+    fillSectors(107, even, odd);
+    fillSectors(99, '#1c1c1c', '#e9d9b0');
+    fillCircle(15.9, odd);
+    fillCircle(6.35, even);
     context.restore();
     for (const { x, y } of window.sceneDarts) {
       context.strokeStyle = '#3a78ff';
@@ -181,12 +220,13 @@ function installFakeCamera() {
   navigator.mediaDevices.getUserMedia = async () => canvas.captureStream(30);
 }
 
-test('camera: calibrate, score three darts, take out, miss', async ({ page }) => {
-  await page.addInitScript(installFakeCamera);
+test('camera: calibrate by hand, score three darts, take out, miss', async ({ page }) => {
+  await page.addInitScript(installFakeCamera, false);
   await page.setViewportSize({ width: 1300, height: 1400 });
   await startGame(page, 'Matti', 'Liisa');
   await press(page, 'Start camera');
   await expect(page.getByRole('button', { name: 'Alignment done' })).toBeVisible();
+  await expect(page.locator('.camera-status')).toContainText('Board not found');
   const overlay = page.locator('.overlay');
   await overlay.scrollIntoViewIfNeeded();
 
@@ -237,4 +277,23 @@ test('camera: calibrate, score three darts, take out, miss', async ({ page }) =>
   await expect(score(page, 'Liisa')).toHaveText('498');
   await setDarts([]);
   await expect(page.getByText('Matti to throw')).toBeVisible();
+});
+
+test('camera: finds a coloured board by itself', async ({ page }) => {
+  await page.addInitScript(installFakeCamera, true);
+  await page.setViewportSize({ width: 1300, height: 1200 });
+  await startGame(page, 'Matti', 'Liisa');
+  await press(page, 'Start camera');
+  const status = page.locator('.camera-status');
+  await expect(status).toContainText('Board found');
+  await page.screenshot({ path: 'test-results/found.png' });
+  await press(page, 'Alignment done');
+  await expect(status).toContainText('Ready');
+  await page.evaluate(
+    (darts) => {
+      window.sceneDarts = darts;
+    },
+    [toPicture(polarToPoint(103, 0))],
+  );
+  await expect(score(page, 'Matti')).toHaveText('441');
 });
