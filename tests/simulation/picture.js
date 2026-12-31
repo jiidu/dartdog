@@ -11,6 +11,8 @@ export const WIDTH = 960;
 export const HEIGHT = 540;
 const CHANNELS = [0, 1, 2];
 const NOISE_FRAMES = 4;
+/** Radians between the frames, so that the flicker never looks the same in two frames. */
+const FLICKER_STEP = 2.4;
 
 const RED = [178, 38, 45];
 const GREEN = [22, 108, 62];
@@ -238,9 +240,12 @@ export class Studio {
   }
 
   expose(image) {
-    const { light, tint, unevenness } = this.conditions;
+    const { light, tint, unevenness, lampFalloff } = this.conditions;
     for (let i = 0; i < WIDTH * HEIGHT; i += 1) {
-      const level = light * (1 - (unevenness * (i % WIDTH)) / WIDTH);
+      const row = Math.floor(i / WIDTH);
+      const sideways = 1 - (unevenness * (i % WIDTH)) / WIDTH;
+      const downwards = 1 - (lampFalloff * row) / HEIGHT;
+      const level = light * sideways * downwards;
       CHANNELS.forEach((channel) => {
         image[i * 3 + channel] *= level * tint[channel];
       });
@@ -253,10 +258,11 @@ export class Studio {
     this.frameNumber += 1;
     const noise = this.noises[this.frameNumber % NOISE_FRAMES];
     const rgba = new Uint8ClampedArray(WIDTH * HEIGHT * 4);
+    const level = 1 + this.conditions.flicker * Math.sin(this.frameNumber * FLICKER_STEP);
     for (let i = 0, k = 0; k < drawn.length; i += 4, k += 3) {
-      rgba[i] = drawn[k] + noise[k];
-      rgba[i + 1] = drawn[k + 1] + noise[k + 1];
-      rgba[i + 2] = drawn[k + 2] + noise[k + 2];
+      rgba[i] = drawn[k] * level + noise[k];
+      rgba[i + 1] = drawn[k + 1] * level + noise[k + 1];
+      rgba[i + 2] = drawn[k + 2] * level + noise[k + 2];
     }
     return rgba;
   }
