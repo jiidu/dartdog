@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="icons/logo.svg" width="140" alt="DartDog logo: an orange Icelandic sheepdog inside the double ring of a dartboard" />
+  <img src="icons/logo.svg" width="140" alt="DartDog logo: a black silhouette of an Icelandic sheepdog on orange" />
 
 # DartDog
 

@@ -12,7 +12,7 @@
   src: url('../fonts/barlow-condensed-latin-700-normal.woff2') format('woff2');
 }
 
-/* Black, grey and orange, the colour of the mascot. */
+/* Black, grey and orange, the colour of the logo. */
 :root {
   --background: #121212;
   --panel: #202021;
