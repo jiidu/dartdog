@@ -151,6 +151,7 @@ export function createCameraPanel({
       handles = saved.handles;
       finishCalibration();
     } else {
+      handles = defaultHandles(camera.ratio);
       calibrate();
     }
   }
@@ -191,6 +192,8 @@ export function createCameraPanel({
   /** A turned phone gives a picture of another shape, where nothing is in its old place. */
   function followTurn() {
     if (camera.isTurned) {
+      camera.zoomTo(WHOLE_PICTURE);
+      handles = defaultHandles(camera.ratio);
       calibrate();
     }
   }
@@ -220,9 +223,7 @@ export function createCameraPanel({
   }
 
   function calibrate() {
-    camera.zoomTo(WHOLE_PICTURE);
-    showView();
-    handles ??= defaultHandles(camera.ratio);
+    zoomTo(WHOLE_PICTURE);
     beginCalibration(CALIBRATION_TEXT.searching);
     searchBoard(performance.now() + SEARCH_DURATION_MS);
   }
