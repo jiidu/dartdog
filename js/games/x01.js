@@ -19,6 +19,7 @@ export const x01 = {
     {
       key: 'inRule',
       label: 'In',
+      summary: (label) => `${label} in`,
       defaultValue: 'straight',
       choices: [
         { value: 'straight', label: 'Straight' },
@@ -28,6 +29,7 @@ export const x01 = {
     {
       key: 'outRule',
       label: 'Out',
+      summary: (label) => `${label} out`,
       defaultValue: 'double',
       choices: [
         { value: 'straight', label: 'Straight' },

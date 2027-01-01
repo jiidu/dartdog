@@ -8,7 +8,7 @@
 A free, open source darts scoreboard for phones, tablets and computers.<br />
 Tap in your darts, or let a camera watch the board.
 
-**[Play now](https://jiidu.github.io/dartdog/)** · `v0.1.5-alpha` · By JP Hakoluoto
+**[Play now](https://jiidu.github.io/dartdog/)** · `v0.1.6-alpha` · By JP Hakoluoto
 
 [![Tests](https://github.com/jiidu/dartdog/actions/workflows/test.yml/badge.svg)](https://github.com/jiidu/dartdog/actions/workflows/test.yml)
 [![License: GPLv3](https://img.shields.io/badge/license-GPLv3-f58a1f.svg)](LICENSE)
@@ -33,7 +33,8 @@ Tap in your darts, or let a camera watch the board.
 - **Target practice:** throw at one target, such as T20, and follow your hit rate for each target
 - **Names for the great turns:** 180, Shanghai, Bed and Breakfast, Big Fish and others are shown when you
   throw them, and so is every personal best
-- **Felt and heard:** a small tick and vibration confirm every tap; both can be turned off in _Settings_
+- **Felt and heard:** a small tick and vibration confirm every tap; both can be turned off in the settings, behind the cogwheel
+- **Nothing to scroll:** every view fits the screen, also on a small phone and on its side
 - **Easy corrections:** undo, or tap a dart to change it
 - **Works everywhere:** installs from the browser and works offline
 - **Private:** no account and no tracking; players, games and camera pictures stay on your device
@@ -59,17 +60,19 @@ Open <http://localhost:8080>.
 | Target practice  | Throw at one target only and follow your hits | Any number, double, treble or bull; no limit, or until 10, 25 or 50 hits         |
 
 Press **2x** or **3x** before the number for a double or a treble. The numbers turn blue or green, so
-you see what you are about to enter.
+you see what you are about to enter. _Numbers_, _Board_ and _Camera_ at the bottom change how you score:
+with the buttons, by tapping a picture of the board, or with the camera.
 
 ## Statistics
 
 <p align="center">
-  <img src="docs/statistics.png" width="300" alt="Practice tips, figures and the development curve of a player, with example data" />
+  <img src="docs/statistics.png" width="240" alt="The figures of a player in X01, with example data" />
+  <img src="docs/curve.png" width="240" alt="The development curve of the same player" />
 </p>
 
 Every match is saved on the device under the names of the players. _Statistics_ on the first page shows
 the averages, the best turns and legs, and how often each double is hit, with a curve that follows
-the latest five matches. The tips appear once there are enough darts to tell skill from luck.
+the latest five matches. Choose the player and the game first, and then what to look at. The tips appear once there are enough darts to tell skill from luck.
 
 Clearing the data of the browser also removes the statistics. _Export_ saves them as a spreadsheet (CSV),
 or as JSON with every dart.
@@ -84,15 +87,16 @@ or as JSON with every dart.
    or above, with the whole board in view and as large as possible. Straight from the front the
    flight hides the point.
 2. **Light the board** so that its colours show clearly.
-3. **Start the camera.** DartDog looks for the red and green rings and draws the wires on the
+3. **Choose _Camera_ in a game and start it.** DartDog looks for the red and green rings and draws the wires on the
    picture. If they do not match, drag the four orange points, or press _Turn the 20_.
-4. **Press _Alignment done_** and keep the board empty until the status says _Ready_.
+4. **Press _Alignment done_** and keep the board empty until the status says _Ready_. The camera goes on
+   even if you change to the numbers; a green dot tells that it is on.
 5. **Throw.** After three darts pull them out; the next player starts when the board is empty.
 
 ### Setup ideas
 
 DartDog runs where the camera is connected, so choose the device whose screen you want to look at. If
-there are several cameras, pick one from the list after starting the camera.
+there are several cameras, pick one from the list when aligning the board.
 
 | Setup                          | Good to know                                                                                                                                                                                                                 |
 | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -199,6 +203,7 @@ directions, and some almost hang.
 | **0.1.3-alpha** | 75%         | 12%                  | 90%         | Compares the picture with a model of the whole dart, and asks when two fields are likely          |
 | **0.1.4-alpha** | 75%         | 12%                  | 90%         | Same recognition; pictures of difficult darts can be saved and sent, if the player allows it      |
 | **0.1.5-alpha** | 77%         | 6%                   | 90%         | Reads the dart in two ways when two directions or lengths are possible, and asks if they disagree |
+| **0.1.6-alpha** | 77%         | 6%                   | 90%         | Same recognition; every view fits the screen without scrolling, and the camera has its own view   |
 
 _Wrong without asking_ is also from the real photos: there a smaller number is better.
 
@@ -249,6 +254,7 @@ row.
 |                 | Of the same darts, wrong without asking                                                                                                                                | 158 real, days kept apart | 12%    | 6%     |
 |                 | The same change with drawn pictures                                                                                                                                    | 467 drawn                 | 90%    | 90%    |
 |                 | The same change with photorealistic pictures                                                                                                                           | 197 photorealistic        | 93%    | 92%    |
+| **0.1.6-alpha** | Every view fits the screen without scrolling; the recognition is the same                                                                                              | –                         | –      | –      |
 | _Left out_      | Learning during a game which way the darts lean: nearly the same every day, so it changed little                                                                       | 264 real photos           | 84%    | 84%    |
 
 The 207 real darts are from days that were kept apart while improving, except that ten darts that were not
@@ -331,7 +337,8 @@ with simulated pictures and photos by others.
 - **Tried the camera?** [Open an issue](https://github.com/jiidu/dartdog/issues/new/choose) and tell what
   worked and what did not: the setup, the angle, the light and the darts. A picture helps a lot, but
   issues are public, so check that nothing private is in it.
-- **Want to help the camera learn?** Turn on _Help improve DartDog_ in the settings of a game. See
+- **Want to help the camera learn?** Turn on _Help improve DartDog_ in the settings of a game, under
+  _Pictures of difficult darts_. See
   [below](#pictures-of-difficult-darts).
 - **Have an idea or a good setup?** It is welcome as an issue too.
 - **Want to write code?** See [CONTRIBUTING.md](CONTRIBUTING.md), and [SECURITY.md](SECURITY.md) for

@@ -76,6 +76,10 @@ export function createBoardInput(onHit) {
   board.setAttribute('role', 'img');
   board.setAttribute('aria-label', 'Dartboard, tap where the dart hit');
   board.addEventListener('click', (event) => {
+    // The corners around the board are not a miss but a tap beside the picture.
+    if (event.target === board) {
+      return;
+    }
     const toBoard = board.getScreenCTM().inverse();
     onHit(
       pointToHit(new DOMPoint(event.clientX, event.clientY).matrixTransform(toBoard)),
