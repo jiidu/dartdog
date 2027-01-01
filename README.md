@@ -8,7 +8,7 @@
 A free, open source darts scoreboard for phones, tablets and computers.<br />
 Tap in your darts, or let a camera watch the board.
 
-**[Play now](https://jiidu.github.io/dartdog/)** · `v0.1.8-alpha` · By JP Hakoluoto
+**[Play now](https://jiidu.github.io/dartdog/)** · `v0.1.8-alpha`
 
 [![Tests](https://github.com/jiidu/dartdog/actions/workflows/test.yml/badge.svg)](https://github.com/jiidu/dartdog/actions/workflows/test.yml)
 [![License: GPLv3](https://img.shields.io/badge/license-GPLv3-f58a1f.svg)](LICENSE)
@@ -375,7 +375,7 @@ itself. When the setting is on:
 
 ## License
 
-DartDog by JP Hakoluoto, copyright 2026, is free software under the [GNU GPLv3](LICENSE). You may use,
+DartDog by [JP Hakoluoto](https://github.com/jiidu), copyright 2026, is free software under the [GNU GPLv3](LICENSE). You may use,
 change and share it, also commercially, as long as versions that you share stay under the same license
 with their source code available, and keep the attribution **DartDog by JP Hakoluoto** with a link to
 this project. The exact terms are in [NOTICE.md](NOTICE.md).
