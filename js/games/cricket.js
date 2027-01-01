@@ -12,6 +12,7 @@ export const cricket = {
     {
       key: 'scoring',
       label: 'Points',
+      summary: (label) => `${label} points`,
       defaultValue: 'standard',
       choices: [
         { value: 'standard', label: 'Standard' },

@@ -8,13 +8,55 @@ const score = (page, name) =>
   page.locator('.player', { hasText: name }).locator('.figure');
 const press = (page, name) => page.getByRole('button', { name, exact: true }).click();
 
-async function startGame(page, ...names) {
-  await page.goto('/');
+async function addPlayers(page, ...names) {
+  await press(page, 'Add players');
   for (const name of names) {
     await page.getByLabel('Player name').fill(name);
     await press(page, 'Add');
   }
+  await press(page, 'Done');
+}
+
+async function startGame(page, ...names) {
+  await page.goto('/');
+  await addPlayers(page, ...names);
   await press(page, 'Start game');
+}
+
+async function chooseRule(page, name) {
+  await page.getByRole('button', { name: /^Rules/ }).click();
+  await page.getByRole('radio', { name, exact: true }).check();
+  await press(page, 'Done');
+}
+
+async function startCamera(page) {
+  await press(page, 'Camera');
+  await press(page, 'Start camera');
+}
+
+/** Nothing may be cut or need scrolling, neither the page nor any part of it. */
+async function expectToFit(page) {
+  const tooLarge = () =>
+    page.evaluate(() => {
+      const nameOf = (part) => part.className || part.tagName;
+      const scrolling = [
+        ...document.querySelectorAll(
+          'html, .view, .stats-content, .notice, dialog[open] .dialog-content, .input-panel:not([inert]) > *',
+        ),
+      ].filter(
+        (part) =>
+          part.scrollHeight > part.clientHeight + 1 ||
+          part.scrollWidth > part.clientWidth + 1,
+      );
+      // Measured by its parts, because large digits reach a little over their own line.
+      const summary = document.querySelector('.summary');
+      const end = summary?.getBoundingClientRect().bottom;
+      const cut = [...(summary?.children ?? [])].filter(
+        (part) => part.getBoundingClientRect().bottom > end + 1,
+      );
+      return [...scrolling, ...cut].map(nameOf);
+    });
+  await expect.poll(tooLarge).toEqual([]);
 }
 
 test('scoring by hand, correction, undo and reload', async ({ page }) => {
@@ -49,51 +91,128 @@ test('scoring by hand, correction, undo and reload', async ({ page }) => {
 
 test('scoring from the board picture', async ({ page }) => {
   await startGame(page, 'Matti');
-  await page.getByText('Score on the board').click();
+  await press(page, 'Board');
   const board = page.locator('.board');
-  await board.scrollIntoViewIfNeeded();
-  const box = await board.boundingBox();
-  const treble20 = 0.5 - 103 / 451;
-  await board.click({ position: { x: box.width / 2, y: box.height * treble20 } });
+  const { width, height } = await board.boundingBox();
+  const millimetre = Math.min(width, height) / 451;
+  // Beside the round board is not a miss.
+  await board.click({
+    position: { x: width / 2 - 220 * millimetre, y: height / 2 - 220 * millimetre },
+  });
+  await board.click({ position: { x: width / 2, y: height / 2 - 103 * millimetre } });
   await expect(score(page, 'Matti')).toHaveText('441');
+  await expect(page.getByText('Matti to throw')).toBeVisible();
+  await expect(page.locator('.darts button')).toHaveCount(1);
 });
 
-for (const game of ['X01', 'Cricket', 'Around the clock']) {
-  test(`${game} fits a small phone without scrolling`, async ({ page }) => {
-    const screen = { width: 360, height: 640 };
+/** The smallest phone that is still common, without and with the bars of the browser. */
+const SCREENS = {
+  'a small phone': { width: 360, height: 640 },
+  'a small phone with browser bars': { width: 360, height: 560 },
+  'a phone on its side': { width: 740, height: 320 },
+  'a laptop': { width: 1280, height: 720 },
+};
+const MANY_PLAYERS = [
+  'Matti',
+  'Liisa',
+  'Anna',
+  'Ben',
+  'Eve',
+  'Frank',
+  'Christopher',
+  'Maximilian',
+];
+const GAMES = ['X01', 'Cricket', 'Around the clock', 'Target practice'];
+
+for (const [screenName, screen] of Object.entries(SCREENS)) {
+  test(`every view of a game fits ${screenName}`, async ({ page }) => {
+    page.on('dialog', (dialog) => dialog.accept());
     await page.setViewportSize(screen);
     await page.goto('/');
-    for (const name of ['Matti', 'Liisa']) {
-      await page.getByLabel('Player name').fill(name);
-      await press(page, 'Add');
+    await expectToFit(page);
+    await addPlayers(page, 'Matti', 'Liisa');
+    for (const playerCount of [2, MANY_PLAYERS.length]) {
+      if (playerCount > 2) {
+        await page.getByRole('button', { name: /^Players/ }).click();
+        for (const name of MANY_PLAYERS.slice(2)) {
+          await page.getByLabel('Player name').fill(name);
+          await press(page, 'Add');
+        }
+        await expectToFit(page);
+        await press(page, 'Done');
+      }
+      for (const game of GAMES) {
+        await page.getByRole('radio', { name: game, exact: true }).check();
+        await expectToFit(page);
+        await page.getByRole('button', { name: /^Rules/ }).click();
+        await expectToFit(page);
+        await press(page, 'Done');
+        await press(page, 'Start game');
+        for (const number of ['20', '1', '1', '5']) {
+          await press(page, number);
+          await expectToFit(page);
+        }
+        for (const tab of ['Board', 'Camera', 'Numbers']) {
+          await press(page, tab);
+          await expectToFit(page);
+        }
+        await press(page, 'End game');
+      }
     }
-    await page.getByRole('radio', { name: game, exact: true }).check();
-    await expect(page.locator('#app')).not.toContainText('false');
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth),
-    ).toBeLessThanOrEqual(screen.width);
-    await page.screenshot({ path: `test-results/setup-${game}.png`, fullPage: true });
+  });
+
+  test(`settings and statistics fit ${screenName}`, async ({ page }) => {
+    await page.setViewportSize(screen);
+    await page.goto('/');
+    await saveLongHistory(page);
+    await press(page, 'Statistics');
+    for (const tab of ['Figures', 'Curve', 'Matches', 'Tips']) {
+      await press(page, tab);
+      await expectToFit(page);
+    }
+    await press(page, 'Export');
+    await expectToFit(page);
+    await press(page, 'Done');
+    await press(page, 'Back');
+    await addPlayers(page, 'Matti');
     await press(page, 'Start game');
-    expect(await page.evaluate(() => window.scrollY)).toBe(0);
-    for (const number of ['20', '1', '1']) {
-      await press(page, number);
-    }
-    await page.screenshot({ path: `test-results/phone-${game}.png` });
-    const width = await page.evaluate(() => document.documentElement.scrollWidth);
-    expect(width).toBeLessThanOrEqual(screen.width);
-    const bottom = await page
-      .getByRole('button', { name: 'Undo' })
-      .evaluate((button) => button.getBoundingClientRect().bottom + window.scrollY);
-    expect(bottom).toBeLessThanOrEqual(screen.height);
+    await press(page, 'Settings');
+    await expectToFit(page);
+    await press(page, 'Pictures of difficult darts');
+    await expectToFit(page);
   });
 }
+
+test('earlier players are offered, in pages if there are many', async ({ page }) => {
+  await page.setViewportSize(SCREENS['a small phone with browser bars']);
+  await page.goto('/');
+  const names = Array.from({ length: 20 }, (_, index) => `Player ${index + 1}`);
+  await page.evaluate(
+    (known) => localStorage.setItem('dartdog:names', JSON.stringify(known)),
+    names,
+  );
+  await page.reload();
+  await press(page, 'Add players');
+  await press(page, '+ Player 1');
+  await expect(page.getByRole('button', { name: 'Remove Player 1' })).toBeVisible();
+  const last = page.getByRole('button', { name: '+ Player 20' });
+  const next = page.getByRole('button', { name: 'Next page' });
+  while (await next.isEnabled()) {
+    await next.click();
+  }
+  await last.click();
+  await expectToFit(page);
+  await press(page, 'Done');
+  await expect(page.getByRole('button', { name: /^Players/ })).toContainText(
+    'Player 1, Player 20',
+  );
+});
 
 test('a checkout is suggested and follows the darts', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   await page.goto('/');
-  await page.getByLabel('Player name').fill('Matti');
-  await press(page, 'Add');
-  await page.getByRole('radio', { name: '170', exact: true }).check();
+  await addPlayers(page, 'Matti');
+  await chooseRule(page, '170');
   await press(page, 'Start game');
   const hint = page.locator('.hint');
   await expect(hint).toHaveText('Checkout T20 T20 Bull');
@@ -110,9 +229,8 @@ test('a checkout is suggested and follows the darts', async ({ page }) => {
 
 test('the winner is announced', async ({ page }) => {
   await page.goto('/');
-  await page.getByLabel('Player name').fill('Matti');
-  await press(page, 'Add');
-  await page.getByRole('radio', { name: '101', exact: true }).check();
+  await addPlayers(page, 'Matti');
+  await chooseRule(page, '101');
   await press(page, 'Start game');
   await press(page, '3x');
   await press(page, '17');
@@ -236,11 +354,10 @@ test('camera: calibrate by hand, score three darts, take out, miss', async ({ pa
   await useFakeCamera(page, false);
   await page.setViewportSize({ width: 1300, height: 1400 });
   await startGame(page, 'Matti', 'Liisa');
-  await press(page, 'Start camera');
+  await startCamera(page);
   await expect(page.getByRole('button', { name: 'Alignment done' })).toBeVisible();
   await expect(page.locator('.camera-status')).toContainText('Board not found');
   const overlay = page.locator('.overlay');
-  await overlay.scrollIntoViewIfNeeded();
 
   const { width, height, ...corner } = await overlay.boundingBox();
   for (const mark of CALIBRATION_MARKS) {
@@ -299,7 +416,7 @@ test('camera: asks about an unclear dart, and a fallen dart scores nothing', asy
 }) => {
   await useFakeCamera(page, true);
   await startGame(page, 'Matti', 'Liisa');
-  await press(page, 'Start camera');
+  await startCamera(page);
   const status = page.locator('.camera-status');
   await expect(status).toContainText('Board found');
   await press(page, 'Alignment done');
@@ -311,7 +428,6 @@ test('camera: asks about an unclear dart, and a fallen dart scores nothing', asy
   await setScene(page, [between20And1]);
   const question = page.locator('.question');
   await expect(question).toContainText('hard to see');
-  await question.scrollIntoViewIfNeeded();
   await page.screenshot({ path: 'test-results/question.png' });
   await question.getByRole('button', { name: '20', exact: true }).click();
   await expect(score(page, 'Matti')).toHaveText('481');
@@ -322,9 +438,14 @@ test('camera: asks about an unclear dart, and a fallen dart scores nothing', asy
   await setScene(page, [single3]);
   await expect(question).toContainText('20 fell out');
   await expect(score(page, 'Matti')).toHaveText('498');
+  // The numbers are shown only for the correction.
   await question.getByRole('button', { name: 'Other' }).click();
   await press(page, '5');
   await expect(score(page, 'Matti')).toHaveText('493');
+  await expect(page.getByRole('button', { name: 'Camera' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   await expect(question).toHaveCount(0);
 });
 
@@ -336,7 +457,7 @@ test('camera: finds a coloured board by itself and calls the darts', async ({ pa
   await useFakeCamera(page, true);
   await page.setViewportSize({ width: 1300, height: 1200 });
   await startGame(page, 'Matti', 'Liisa');
-  await press(page, 'Start camera');
+  await startCamera(page);
   const status = page.locator('.camera-status');
   await expect(status).toContainText('Board found');
   await page.screenshot({ path: 'test-results/found.png' });
@@ -344,7 +465,9 @@ test('camera: finds a coloured board by itself and calls the darts', async ({ pa
   await expect(status).toContainText('Ready');
   await setScene(page, [polarToPoint(103, 0)]);
   await expect(score(page, 'Matti')).toHaveText('441');
+  await press(page, 'Numbers');
   await press(page, '5');
+  await press(page, 'Camera');
   await press(page, 'Sound on');
   await press(page, 'Sound off');
   // Only the dart seen by the camera is called, not the one entered by hand.
@@ -356,7 +479,7 @@ test('camera: saves pictures of unclear and wrong darts only when allowed', asyn
 }) => {
   await useFakeCamera(page, true);
   await startGame(page, 'Matti', 'Liisa');
-  await press(page, 'Start camera');
+  await startCamera(page);
   const status = page.locator('.camera-status');
   await expect(status).toContainText('Board found');
   await press(page, 'Alignment done');
@@ -369,11 +492,22 @@ test('camera: saves pictures of unclear and wrong darts only when allowed', asyn
   await setScene(page, [between20And1]);
   await question.getByRole('button', { name: '20', exact: true }).click();
   await expect(score(page, 'Matti')).toHaveText('481');
-  const settings = page.getByText('Settings');
-  await settings.click();
+  const openPictures = async () => {
+    await press(page, 'Settings');
+    await press(page, 'Pictures of difficult darts');
+  };
+  const closePictures = async () => {
+    await page
+      .getByRole('dialog', { name: 'Pictures' })
+      .getByRole('button', { name: 'Done' })
+      .click();
+    await press(page, 'Done');
+  };
+  await openPictures();
   await expect(page.getByText('Darts saved: 0')).toBeVisible();
   await expect(page.getByLabel('Help improve DartDog')).not.toBeChecked();
   await page.getByLabel('Help improve DartDog').check();
+  await closePictures();
 
   // A clear dart is not saved, but the one that is corrected is.
   await setScene(page, [between20And1, single3]);
@@ -390,8 +524,7 @@ test('camera: saves pictures of unclear and wrong darts only when allowed', asyn
   await question.getByRole('button', { name: '1', exact: true }).click();
   await expect(score(page, 'Liisa')).toHaveText('500');
 
-  await settings.click();
-  await settings.click();
+  await openPictures();
   await expect(page.getByText('Darts saved: 2')).toBeVisible();
   // The test must not contact GitHub.
   await page
@@ -422,7 +555,7 @@ test('camera: a bumped camera finds the board again and the game goes on', async
 }) => {
   await useFakeCamera(page, true);
   await startGame(page, 'Matti', 'Liisa');
-  await press(page, 'Start camera');
+  await startCamera(page);
   const status = page.locator('.camera-status');
   await expect(status).toContainText('Board found');
   await press(page, 'Alignment done');
@@ -456,14 +589,15 @@ test('entries by hand tick and vibrate until that is turned off', async ({ page 
   await startGame(page, 'Matti', 'Liisa');
   await press(page, '20');
   expect(await counts()).toEqual([1, 1]);
-  await page.getByText('Settings').click();
+  await press(page, 'Settings');
   await page.getByLabel('Tap sound').uncheck();
   await page.getByLabel('Vibration').uncheck();
+  await press(page, 'Done');
   const [ticks, vibrations] = await counts();
   await press(page, '5');
   expect(await counts()).toEqual([ticks, vibrations]);
   await page.reload();
-  await page.getByText('Settings').click();
+  await press(page, 'Settings');
   await expect(page.getByLabel('Tap sound')).not.toBeChecked();
 });
 
@@ -471,11 +605,13 @@ test('target practice: hits are counted and saved for the target', async ({ page
   await page.setViewportSize({ width: 360, height: 740 });
   page.on('dialog', (dialog) => dialog.accept());
   await page.goto('/');
-  await page.getByLabel('Player name').fill('Anna');
-  await press(page, 'Add');
+  await addPlayers(page, 'Anna');
   await page.getByLabel('Target practice').check();
-  await expect(page.getByText('Legs to win')).toBeHidden();
-  await page.screenshot({ path: 'test-results/practice-setup.png', fullPage: true });
+  await page.getByRole('button', { name: /^Rules/ }).click();
+  await expect(page.getByText('Hits to finish')).toBeVisible();
+  await expect(page.getByText('Legs to win')).toHaveCount(0);
+  await page.screenshot({ path: 'test-results/practice-setup.png' });
+  await press(page, 'Done');
   await press(page, 'Start game');
   await press(page, '3x');
   await press(page, '20');
@@ -486,7 +622,7 @@ test('target practice: hits are counted and saved for the target', async ({ page
   await page.screenshot({ path: 'test-results/practice.png' });
   await press(page, 'End game');
   await press(page, 'Statistics');
-  await expect(page.getByText('Target practice: T20')).toBeVisible();
+  await expect(page.getByLabel('Game')).toHaveValue('Target practice: T20');
   await expect(page.getByText('1 of 3')).toBeVisible();
   await page.screenshot({ path: 'test-results/practice-stats.png', fullPage: true });
 });
@@ -513,9 +649,8 @@ test('a 180 is celebrated without stopping the game', async ({ page }) => {
 
 test('statistics: a finished match is saved, shown and exported', async ({ page }) => {
   await page.goto('/');
-  await page.getByLabel('Player name').fill('Matti');
-  await press(page, 'Add');
-  await page.getByRole('radio', { name: '101', exact: true }).check();
+  await addPlayers(page, 'Matti');
+  await chooseRule(page, '101');
   await press(page, 'Start game');
   for (let round = 0; round < 2; round += 1) {
     await press(page, '3x');
@@ -531,20 +666,20 @@ test('statistics: a finished match is saved, shown and exported', async ({ page 
   await expect(tile('Matches')).toContainText('2');
   await expect(tile('Best checkout')).toContainText('101');
   await expect(tile('Best leg of 101')).toContainText('2 darts');
+  await press(page, 'Curve');
   await expect(page.locator('.trend .match')).toHaveCount(2);
 
   const downloading = page.waitForEvent('download');
+  await press(page, 'Export');
   await press(page, 'Spreadsheet (CSV)');
   expect((await downloading).suggestedFilename()).toBe('dartdog.csv');
+  await press(page, 'Done');
 
   await press(page, 'Back');
-  await expect(page.getByText('Matti')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Players/ })).toContainText('Matti');
 });
 
-test('statistics: a long history fits a phone', async ({ page }) => {
-  const width = 360;
-  await page.setViewportSize({ width, height: 640 });
-  await page.goto('/');
+async function saveLongHistory(page) {
   await page.evaluate(() => {
     const history = Array.from({ length: 30 }, (_, index) => ({
       startedAt: new Date(Date.UTC(2027, 0, index + 1)).toISOString(),
@@ -561,16 +696,29 @@ test('statistics: a long history fits a phone', async ({ page }) => {
     }));
     localStorage.setItem('dartdog:history', JSON.stringify(history));
   });
+}
+
+test('statistics: a long history can be browsed on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto('/');
+  await saveLongHistory(page);
   await press(page, 'Statistics');
-  await expect(page.locator('.tips li').first()).toContainText('drift to the left');
-  await page.screenshot({ path: 'test-results/stats.png', fullPage: true });
+  await press(page, 'Matches');
+  await expect(page.locator('tbody')).toContainText('30 Jan 2027');
+  const next = page.getByRole('button', { name: 'Next page' });
+  while (await next.isEnabled()) {
+    await next.click();
+  }
+  await expect(page.locator('tbody')).toContainText('1 Jan 2027');
+  await press(page, 'Curve');
+  await page.screenshot({ path: 'test-results/stats.png' });
   await page.locator('.trend').hover({ position: { x: 100, y: 60 } });
   await expect(page.locator('.readout')).toContainText('Jan 2027');
-  expect(
-    await page.evaluate(() => document.documentElement.scrollWidth),
-  ).toBeLessThanOrEqual(width);
-  await page.getByRole('radio', { name: 'Liisa' }).check();
-  await expect(page.locator('.tips')).not.toContainText('left');
+  await press(page, 'Tips');
+  const content = page.locator('.stats-content');
+  await expect(content).toContainText('drift to the left');
+  await page.getByLabel('Player').selectOption('Liisa');
+  await expect(content).not.toContainText('left');
 });
 
 test('the first page shows the author, the source and the license', async ({ page }) => {
@@ -580,6 +728,6 @@ test('the first page shows the author, the source and the license', async ({ pag
     footer.getByRole('link', { name: `DartDog by ${AUTHOR}` }),
   ).toHaveAttribute('href', SOURCE_URL);
   await expect(footer).toContainText('GPLv3');
-  await footer.scrollIntoViewIfNeeded();
+  await expect(footer).toBeInViewport({ ratio: 1 });
   await page.screenshot({ path: 'test-results/footer.png' });
 });

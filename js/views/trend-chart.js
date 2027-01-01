@@ -2,8 +2,10 @@ import { TREND_MATCHES } from '../stats/player-stats.js';
 import { h } from './dom.js';
 import { svg } from './svg.js';
 
-const WIDTH = 360;
-const HEIGHT = 190;
+const SIZE = { width: 360, height: 190 };
+/** On a phone on its side there is width but hardly any height. */
+const LOW_SIZE = { width: 680, height: 150 };
+const LOW_SCREEN = '(orientation: landscape) and (max-height: 34rem)';
 const MARGIN = { top: 12, right: 12, bottom: 24, left: 34 };
 const TICK_STEPS = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50];
 const MAX_TICKS = 5;
@@ -13,27 +15,28 @@ const MAX_TICKS = 5;
  * Touching or pointing at the chart shows the figures of one match.
  */
 export function createTrendChart(matches, unit) {
+  const { width, height } = window.matchMedia(LOW_SCREEN).matches ? LOW_SIZE : SIZE;
   const ticks = createTicks(matches.flatMap(({ average, trend }) => [average, trend]));
   const lowest = ticks[0];
   const highest = ticks[ticks.length - 1];
-  const plotWidth = WIDTH - MARGIN.left - MARGIN.right;
-  const plotHeight = HEIGHT - MARGIN.top - MARGIN.bottom;
+  const plotWidth = width - MARGIN.left - MARGIN.right;
+  const plotHeight = height - MARGIN.top - MARGIN.bottom;
   const toX = (index) => MARGIN.left + (index / (matches.length - 1)) * plotWidth;
   const toY = (value) =>
     MARGIN.top + ((highest - value) / (highest - lowest)) * plotHeight;
 
   const chart = svg('svg', {
-    viewBox: `0 0 ${WIDTH} ${HEIGHT}`,
+    viewBox: `0 0 ${width} ${height}`,
     class: 'trend',
     role: 'img',
-    'aria-label': `${unit} in ${matches.length} matches. The figures are in the match list below.`,
+    'aria-label': `${unit} in ${matches.length} matches. The figures are under Matches.`,
   });
   for (const tick of ticks) {
     const y = toY(tick);
     chart.append(
       svg('line', {
         x1: MARGIN.left,
-        x2: WIDTH - MARGIN.right,
+        x2: width - MARGIN.right,
         y1: y,
         y2: y,
         class: 'grid',
@@ -41,19 +44,19 @@ export function createTrendChart(matches, unit) {
       svg('text', { x: MARGIN.left - 6, y, class: 'tick value' }, formatTick(tick)),
     );
   }
-  const dateY = HEIGHT - 6;
+  const dateY = height - 6;
   const latest = matches[matches.length - 1];
   chart.append(
     svg('text', { x: MARGIN.left, y: dateY, class: 'tick' }, formatDate(matches[0])),
     svg(
       'text',
-      { x: WIDTH - MARGIN.right, y: dateY, class: 'tick last' },
+      { x: width - MARGIN.right, y: dateY, class: 'tick last' },
       formatDate(latest),
     ),
   );
   const cursor = svg('line', {
     y1: MARGIN.top,
-    y2: HEIGHT - MARGIN.bottom,
+    y2: height - MARGIN.bottom,
     class: 'cursor',
     visibility: 'hidden',
   });
@@ -79,8 +82,8 @@ export function createTrendChart(matches, unit) {
     readout.textContent = `${formatDate(match)}: match ${match.average.toFixed(1)}, latest ${TREND_MATCHES} ${match.trend.toFixed(1)}`;
   };
   const showNearest = (event) => {
-    const box = chart.getBoundingClientRect();
-    const x = ((event.clientX - box.left) / box.width) * WIDTH;
+    const toChart = chart.getScreenCTM().inverse();
+    const { x } = new DOMPoint(event.clientX, event.clientY).matrixTransform(toChart);
     const index = Math.round(((x - MARGIN.left) / plotWidth) * (matches.length - 1));
     show(Math.min(matches.length - 1, Math.max(0, index)), true);
   };
