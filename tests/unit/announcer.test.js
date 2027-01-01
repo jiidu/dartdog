@@ -27,20 +27,26 @@ test('darts are called by name', () => {
 });
 
 test('x01 calls the total, a bust, the need and the winner', () => {
-  assert.equal(callAfter('x01', {}, [TREBLE_20, TREBLE_20, TREBLE_20]), '180');
+  assert.equal(callAfter('x01', {}, [TREBLE_20, TREBLE_20, TREBLE_20]), '180. Next Bob.');
   assert.equal(
     callAfter('x01', { startScore: 101 }, [TREBLE_20, TREBLE_20]),
-    'No score. Bob, you need 101.',
+    'No score. Next Bob, you need 101.',
   );
   const checkout = [TREBLE_17, BULL];
   assert.match(callAfter('x01', { startScore: 101 }, checkout), /Ann wins the match/);
-  assert.match(callAfter('x01', { startScore: 101 }, checkout, 2), /Ann wins the leg/);
+  assert.match(
+    callAfter('x01', { startScore: 101 }, checkout, 2),
+    /Ann wins the leg. Next Bob/,
+  );
 });
 
 test('the other games call their own results', () => {
-  assert.equal(callAfter('cricket', {}, [TREBLE_20, SINGLE_1, SINGLE_1]), '3 marks');
+  assert.equal(
+    callAfter('cricket', {}, [TREBLE_20, SINGLE_1, SINGLE_1]),
+    '3 marks. Next Bob.',
+  );
   assert.equal(
     callAfter('clock', {}, [SINGLE_1, SINGLE_1, SINGLE_1]),
-    '1 hit. Bob, aim for 1.',
+    '1 hit. Next Bob, aim for 1.',
   );
 });

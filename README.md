@@ -8,7 +8,7 @@
 A free, open source darts scoreboard for phones, tablets and computers.<br />
 Tap in your darts, or let a camera watch the board.
 
-**[Play now](https://jiidu.github.io/dartdog/)** · `v0.1.6-alpha` · By JP Hakoluoto
+**[Play now](https://jiidu.github.io/dartdog/)** · `v0.1.7-alpha` · By JP Hakoluoto
 
 [![Tests](https://github.com/jiidu/dartdog/actions/workflows/test.yml/badge.svg)](https://github.com/jiidu/dartdog/actions/workflows/test.yml)
 [![License: GPLv3](https://img.shields.io/badge/license-GPLv3-f58a1f.svg)](LICENSE)
@@ -25,11 +25,12 @@ Tap in your darts, or let a camera watch the board.
 
 - **Three games:** X01, Cricket and Around the clock, with legs and sets for 1–8 players
 - **Checkout suggestions:** for example `T15 D20`, updated after every dart
-- **Camera scoring:** finds the board by itself and scores the darts (experimental)
+- **Camera scoring:** finds the board by itself, zooms in on it and scores the darts (experimental)
 - **Statistics for each player:** development curves, checkouts, doubles and tips on what to practise,
   with export to a spreadsheet
 - **Asks when unsure:** if a dart is next to a wire, the camera offers the likely scores to choose from
-- **A caller for the camera:** every dart it sees is read aloud, and so is the score
+- **A caller for the camera:** every dart it sees is read aloud, and so are the score and who is next
+- **A crowd for the camera:** applause for a T20 or a great turn, and own sounds for a miss and a bounce
 - **Target practice:** throw at one target, such as T20, and follow your hit rate for each target
 - **Names for the great turns:** 180, Shanghai, Bed and Breakfast, Big Fish and others are shown when you
   throw them, and so is every personal best
@@ -85,7 +86,8 @@ or as JSON with every dart.
 
 1. **Place the camera** firmly, for example a phone or tablet in a stand, 30–70 degrees to the side
    or above, with the whole board in view and as large as possible. Straight from the front the
-   flight hides the point.
+   flight hides the point. DartDog zooms in on the board by itself, which helps when the camera is
+   further away, but a close camera still sees the best.
 2. **Light the board** so that its colours show clearly.
 3. **Choose _Camera_ in a game and start it.** DartDog looks for the red and green rings and draws the wires on the
    picture. If they do not match, drag the four orange points, or press _Turn the 20_.
@@ -111,6 +113,8 @@ A lamp that shines from the side is fine too. Found a setup that works well? [Te
 The game never stops for the camera:
 
 - **Unclear dart:** the best guess is scored, and DartDog asks, for example, _T20, 20 or Other_.
+- **Missing dart:** press _Add dart_ or an empty dart, and enter it. The camera comes back by itself.
+- **Turned phone:** DartDog looks for the board again; check the lines and press _Alignment done_.
 - **Bounced off or not seen:** the visit is filled with misses when the darts are pulled out, and
   DartDog asks if that was right.
 - **Fell out of the board:** the dart becomes a miss, and one tap gives the score back.
@@ -135,8 +139,8 @@ Everything runs on your device in plain JavaScript, without a trained model or a
 
 ### How well it works
 
-**These results are from simulated pictures. Nobody has played with the camera on a real board yet.** The
-simulation draws a board in 3D with its wires and numbers, and darts of random length, thickness and
+**These results are from simulated pictures.** The first game on a real board went well, but it was not
+measured. The simulation draws a board in 3D with its wires and numbers, and darts of random length, thickness and
 colours. It adds noise, blur, lens distortion, shadows, coloured walls, different lights, and a camera
 that trembles or is bumped between the darts.
 
@@ -204,6 +208,7 @@ directions, and some almost hang.
 | **0.1.4-alpha** | 75%         | 12%                  | 90%         | Same recognition; pictures of difficult darts can be saved and sent, if the player allows it      |
 | **0.1.5-alpha** | 77%         | 6%                   | 90%         | Reads the dart in two ways when two directions or lengths are possible, and asks if they disagree |
 | **0.1.6-alpha** | 77%         | 6%                   | 90%         | Same recognition; every view fits the screen without scrolling, and the camera has its own view   |
+| **0.1.7-alpha** | –           | –                    | –           | Zooms in on the board, asks less often; not measured with these darts yet                         |
 
 _Wrong without asking_ is also from the real photos: there a smaller number is better.
 
@@ -255,6 +260,10 @@ row.
 |                 | The same change with drawn pictures                                                                                                                                    | 467 drawn                 | 90%    | 90%    |
 |                 | The same change with photorealistic pictures                                                                                                                           | 197 photorealistic        | 93%    | 92%    |
 | **0.1.6-alpha** | Every view fits the screen without scrolling; the recognition is the same                                                                                              | –                         | –      | –      |
+| **0.1.7-alpha** | Zooms in on the board: the same scene with the board half as large in the picture and at full size, as a stand-in for the zoom                                         | 60 drawn, each size       | 88%    | 93%    |
+|                 | Of the same darts, those that DartDog asks about                                                                                                                       | 60 drawn, each size       | 58%    | 15%    |
+|                 | Asks only when another field has a probability of 22%, 15% before: darts that it asks about                                                                            | 288 drawn                 | 26%    | 19%    |
+|                 | Of the same darts, wrong without asking                                                                                                                                | 288 drawn                 | 1%     | 2%     |
 | _Left out_      | Learning during a game which way the darts lean: nearly the same every day, so it changed little                                                                       | 264 real photos           | 84%    | 84%    |
 
 The 207 real darts are from days that were kept apart while improving, except that ten darts that were not

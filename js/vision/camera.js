@@ -1,5 +1,7 @@
-/** Wide enough for the 8 mm rings to be several pixels, small enough for a phone to process. */
-const MAX_FRAME_WIDTH = 960;
+import { WHOLE_PICTURE } from './zoom.js';
+
+/** Enough for the 8 mm rings to be several pixels wide, few enough for a phone to process. */
+const MAX_FRAME_PIXELS = 960 * 540;
 const IDEAL_CAPTURE = { width: { ideal: 1920 }, height: { ideal: 1080 } };
 
 /** Camera stream and access to its frames. */
@@ -7,6 +9,9 @@ export class Camera {
   constructor(video) {
     this.video = video;
     this.stream = null;
+    this.view = WHOLE_PICTURE;
+    /** Width of the whole picture divided by its height. */
+    this.ratio = null;
     this.canvas = document.createElement('canvas');
     this.context = this.canvas.getContext('2d', { willReadFrequently: true });
   }
@@ -27,14 +32,33 @@ export class Camera {
     });
     this.video.srcObject = this.stream;
     await this.video.play();
-    const scale = Math.min(1, MAX_FRAME_WIDTH / this.video.videoWidth);
-    this.canvas.width = Math.round(this.video.videoWidth * scale);
-    this.canvas.height = Math.round(this.video.videoHeight * scale);
+    this.zoomTo(WHOLE_PICTURE);
+  }
+
+  /** Uses only this part of the picture, with as much of its detail as can be processed. */
+  zoomTo(view) {
+    const { videoWidth, videoHeight } = this.video;
+    this.view = view;
+    this.ratio = videoWidth / videoHeight;
+    const width = videoWidth * view.width;
+    const height = videoHeight * view.height;
+    const scale = Math.min(1, Math.sqrt(MAX_FRAME_PIXELS / (width * height)));
+    this.canvas.width = Math.round(width * scale);
+    this.canvas.height = Math.round(height * scale);
+  }
+
+  /** True when the picture has another shape than before: the phone has been turned. */
+  get isTurned() {
+    const { videoWidth, videoHeight } = this.video;
+    return (
+      this.ratio !== null && videoWidth > 0 && videoWidth / videoHeight !== this.ratio
+    );
   }
 
   stop() {
     this.stream?.getTracks().forEach((track) => track.stop());
     this.stream = null;
+    this.ratio = null;
     this.video.srcObject = null;
   }
 
@@ -57,8 +81,19 @@ export class Camera {
 
   /** Current frame as ImageData. */
   grabFrame() {
-    const { width, height } = this;
-    this.context.drawImage(this.video, 0, 0, width, height);
+    const { width, height, view } = this;
+    const { videoWidth, videoHeight } = this.video;
+    this.context.drawImage(
+      this.video,
+      view.x * videoWidth,
+      view.y * videoHeight,
+      view.width * videoWidth,
+      view.height * videoHeight,
+      0,
+      0,
+      width,
+      height,
+    );
     return this.context.getImageData(0, 0, width, height);
   }
 }

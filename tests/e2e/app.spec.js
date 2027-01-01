@@ -102,7 +102,7 @@ test('scoring from the board picture', async ({ page }) => {
   await board.click({ position: { x: width / 2, y: height / 2 - 103 * millimetre } });
   await expect(score(page, 'Matti')).toHaveText('441');
   await expect(page.getByText('Matti to throw')).toBeVisible();
-  await expect(page.locator('.darts button')).toHaveCount(1);
+  await expect(page.locator('.darts .dart:not(.empty)')).toHaveCount(1);
 });
 
 /** The smallest phone that is still common, without and with the bars of the browser. */
@@ -110,6 +110,7 @@ const SCREENS = {
   'a small phone': { width: 360, height: 640 },
   'a small phone with browser bars': { width: 360, height: 560 },
   'a phone on its side': { width: 740, height: 320 },
+  'a larger phone on its side': { width: 844, height: 390 },
   'a laptop': { width: 1280, height: 720 },
 };
 const MANY_PLAYERS = [
@@ -310,10 +311,13 @@ function installFakeCamera(isColored) {
     context.lineTo(end.x, end.y);
     context.stroke();
   };
+  // A turned phone gives a picture of another shape.
+  window.turnPhone = () => Object.assign(canvas, { width: 720, height: 1280 });
   const draw = () => {
     context.resetTransform();
     context.fillStyle = '#555';
-    context.fillRect(0, 0, 1280, 720);
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.translate((canvas.width - 1280) / 2, (canvas.height - 720) / 2);
     context.translate(window.cameraShift, 0);
     context.rotate(window.cameraTurn);
     const [even, odd] = isColored ? ['#af282d', '#196941'] : ['#1c1c1c', '#e9d9b0'];
@@ -524,6 +528,10 @@ test('camera: saves pictures of unclear and wrong darts only when allowed', asyn
   await question.getByRole('button', { name: '1', exact: true }).click();
   await expect(score(page, 'Liisa')).toHaveText('500');
 
+  // Saving goes on in the background, and the dialog counts the pictures only when it opens.
+  const countSaved = () =>
+    page.evaluate(async () => (await import('/js/samples/store.js')).countSamples());
+  await expect.poll(countSaved).toBe(2);
   await openPictures();
   await expect(page.getByText('Darts saved: 2')).toBeVisible();
   // The test must not contact GitHub.
@@ -567,6 +575,99 @@ test('camera: a bumped camera finds the board again and the game goes on', async
   await expect(score(page, 'Matti')).toHaveText('441');
   await setScene(page, [polarToPoint(103, 0), polarToPoint(130, 180)]);
   await expect(score(page, 'Matti')).toHaveText('438');
+});
+
+const CAMERA_GAMES = ['X01', 'Cricket'].flatMap((game) =>
+  [2, MANY_PLAYERS.length].map((playerCount) => ({ game, playerCount })),
+);
+for (const { game, playerCount } of CAMERA_GAMES) {
+  test(`camera: ${game} fits a phone on its side with ${playerCount} players`, async ({
+    page,
+  }) => {
+    await useFakeCamera(page, true);
+    await page.setViewportSize(SCREENS['a phone on its side']);
+    await page.goto('/');
+    await addPlayers(page, ...MANY_PLAYERS.slice(0, playerCount));
+    await page.getByRole('radio', { name: game, exact: true }).check();
+    await press(page, 'Start game');
+    await startCamera(page);
+    await expect(page.locator('.camera-status')).toContainText('Board found');
+    await expectToFit(page);
+    await press(page, 'Alignment done');
+    await expect(page.locator('.camera-status')).toContainText('Ready');
+    await expectToFit(page);
+    await setScene(page, [polarToPoint(103, 0)]);
+    await expect(page.locator('.darts .dart').first()).toHaveText('T20');
+    await expectToFit(page);
+    await page.screenshot({ path: `test-results/side-${game}-${playerCount}.png` });
+    // Much of the height of the screen, so that the board is easy to see.
+    const { height } = await page.locator('.picture').boundingBox();
+    expect(height).toBeGreaterThan(SCREENS['a phone on its side'].height * 0.65);
+  });
+}
+
+test('camera: the picture is large on an upright phone', async ({ page }) => {
+  await useFakeCamera(page, true);
+  await page.setViewportSize(SCREENS['a small phone with browser bars']);
+  await startGame(page, 'Matti', 'Liisa');
+  await startCamera(page);
+  await expect(page.locator('.camera-status')).toContainText('Board found');
+  await press(page, 'Alignment done');
+  await expect(page.locator('.camera-status')).toContainText('Ready');
+  await expectToFit(page);
+  await page.screenshot({ path: 'test-results/upright.png' });
+  const { height } = await page.locator('.picture').boundingBox();
+  expect(height).toBeGreaterThan(
+    SCREENS['a small phone with browser bars'].height * 0.33,
+  );
+});
+
+test('camera: a dart that was not seen is added by hand, and the next player is called', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    window.spoken = [];
+    window.speechSynthesis.speak = (utterance) => window.spoken.push(utterance.text);
+  });
+  await useFakeCamera(page, true);
+  await startGame(page, 'Matti', 'Liisa');
+  await startCamera(page);
+  const status = page.locator('.camera-status');
+  await expect(status).toContainText('Board found');
+  await press(page, 'Alignment done');
+  await expect(status).toContainText('Ready');
+  const cameraTab = page.getByRole('button', { name: 'Camera' });
+  for (const add of ['Add dart', 'Add dart 2', 'Add dart 3']) {
+    await press(page, add);
+    await expect(page.getByText('Enter the missing dart')).toBeVisible();
+    await press(page, '20');
+    await expect(cameraTab).toHaveAttribute('aria-pressed', 'true');
+  }
+  await expect(score(page, 'Matti')).toHaveText('441');
+  expect(await page.evaluate(() => window.spoken)).toEqual(['60. Next Liisa.']);
+});
+
+test('camera: a turned phone looks for the board again, whatever is shown', async ({
+  page,
+}) => {
+  await useFakeCamera(page, true);
+  await startGame(page, 'Matti', 'Liisa');
+  await startCamera(page);
+  const status = page.locator('.camera-status');
+  await expect(status).toContainText('Board found');
+  await press(page, 'Alignment done');
+  await expect(status).toContainText('Ready');
+  await press(page, 'Numbers');
+  await page.evaluate(() => window.turnPhone());
+  await expect(status).toContainText('Board found');
+  await press(page, 'Alignment done');
+  await expect(status).toContainText('Ready');
+  await expect(page.getByRole('button', { name: 'Numbers' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await setScene(page, [polarToPoint(103, 0)]);
+  await expect(score(page, 'Matti')).toHaveText('441');
 });
 
 test('entries by hand tick and vibrate until that is turned off', async ({ page }) => {

@@ -12,7 +12,7 @@ export function dartCall({ sector, multiplier }) {
   return `${['', 'Double ', 'Treble '][multiplier - 1]}${sector}`;
 }
 
-/** What to say when a visit has just ended: its result, and what the next player needs. */
+/** What to say when a visit has just ended: its result, who is next and what that player needs. */
 export function visitCall(state) {
   const { game, config, players, lastVisit, winner, visit } = state;
   const thrower = players[lastVisit.player];
@@ -20,10 +20,16 @@ export function visitCall(state) {
     return `Game shot. ${thrower.name} wins the match!`;
   }
   if (lastVisit.isWin) {
-    return `Game shot. ${thrower.name} wins the leg.`;
+    return `Game shot. ${thrower.name} wins the leg.${nextCall(state)}`;
   }
   const result = game.visitCall(lastVisit.before, thrower.game);
-  const next = players[visit.player];
-  const need = game.needCall(next.game, config.options, DARTS_PER_VISIT);
-  return need ? `${result}. ${next.name}, ${need}.` : result;
+  const need = game.needCall(players[visit.player].game, config.options, DARTS_PER_VISIT);
+  return `${result}.${nextCall(state, need)}`;
+}
+
+/** Who throws next, and what that player needs if that is known. Alone there is no next player. */
+function nextCall({ players, visit }, need = null) {
+  const { name } = players[visit.player];
+  const next = players.length > 1 ? `Next ${name}` : need && name;
+  return next ? ` ${[next, need].filter(Boolean).join(', ')}.` : '';
 }

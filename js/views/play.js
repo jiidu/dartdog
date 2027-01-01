@@ -1,4 +1,5 @@
 import { dartCall, visitCall } from '../announcer.js';
+import { applauseFor } from '../applause.js';
 import { MISS, hitLabel, hitValue } from '../board.js';
 import {
   fallenDart,
@@ -19,7 +20,14 @@ import {
 import { nicknameOfLastVisit } from '../nicknames.js';
 import { createCollector } from '../samples/collector.js';
 import { CHECKED_BY } from '../samples/labels.js';
-import { playHit, playMiss, playNotRecognised, say } from '../sound.js';
+import {
+  playApplause,
+  playBounce,
+  playHit,
+  playMiss,
+  playNotRecognised,
+  say,
+} from '../sound.js';
 import { keepScreenOn } from '../wake-lock.js';
 import { createCelebration } from './celebration.js';
 import { createCameraPanel } from './camera-panel.js';
@@ -34,6 +42,9 @@ import { createSettingsDialog } from './settings-dialog.js';
 export function createPlayView({ initialMatch, records, onChange, onRematch, onExit }) {
   let match = initialMatch;
   let correctedDart = null;
+  /** The player is entering a dart that the camera did not see. */
+  let isAddingDart = false;
+  let isCameraOn = false;
   let questions = [];
   /** Indexes in the match of the darts that the camera sees in the board, in its own order. */
   let seenDarts = [];
@@ -67,7 +78,7 @@ export function createPlayView({ initialMatch, records, onChange, onRematch, onE
       questions.push(fallenDart(position, hit));
       collector.settle(position);
       update(correctDart(match, position - visit.firstDart, MISS));
-      playMiss();
+      playBounce();
       say(`${dartCall(hit)} fell out`);
     },
     onTakeout() {
@@ -79,18 +90,27 @@ export function createPlayView({ initialMatch, records, onChange, onRematch, onE
         const unseen = ended.darts.map((_, position) => position).slice(seenCount);
         questions.push(...unseenDarts(unseen));
         update(ended);
-        playNotRecognised();
+        playMiss();
         say(visitCall(replay(match)));
       }
     },
     onBlocked: playNotRecognised,
-    onActiveChange: (isOn) =>
-      inputArea.tabButton('camera').classList.toggle('live', isOn),
+    onActiveChange(isOn) {
+      isCameraOn = isOn;
+      inputArea.tabButton('camera').classList.toggle('live', isOn);
+    },
+    onAddDart: selectForAdding,
     onAligningChange(isAligning) {
       // The alignment fills the screen, so nothing behind it may be reached with a keyboard.
       [header, summary, actions, inputArea.tabs].forEach((element) => {
         element.inert = isAligning;
       });
+      // The phone may have been turned while something else was shown.
+      if (isAligning) {
+        inputArea.force('camera');
+      } else {
+        render();
+      }
     },
   });
   const inputArea = createInputArea([
@@ -117,6 +137,16 @@ export function createPlayView({ initialMatch, records, onChange, onRematch, onE
     const nickname = isVisitOver && !question ? nicknameOfLastVisit(state) : null;
     const parts = [call, isVisitOver && visitCall(state), nickname?.name];
     say(parts.filter(Boolean).join('. '));
+    if (!question) {
+      applaud(state, hit);
+    }
+  }
+
+  function applaud(state, hit) {
+    const applause = applauseFor(state, hit);
+    if (applause) {
+      playApplause(applause);
+    }
   }
 
   const undoButton = actionButton('Undo', () => enter(undoDart(match)));
@@ -166,8 +196,15 @@ export function createPlayView({ initialMatch, records, onChange, onRematch, onE
 
   /** A change made by hand. */
   function enter(nextMatch) {
+    const isForward = nextMatch.darts.length > match.darts.length;
     update(nextMatch);
     confirmEntry();
+    const state = replay(match);
+    // With the camera the players are at the board, and have to hear that the turn changed.
+    if (isCameraOn && isForward && state.visit.hits.length === 0) {
+      say(visitCall(state));
+      applaud(state, match.darts.at(-1));
+    }
   }
 
   function update(nextMatch) {
@@ -176,6 +213,7 @@ export function createPlayView({ initialMatch, records, onChange, onRematch, onE
     match = nextMatch;
     collector.follow(match.darts, correctableVisit(replay(match))?.firstDart ?? 0);
     correctedDart = null;
+    isAddingDart = false;
     onChange(match);
     render();
     if (hasDartsLeft || isUndone) {
@@ -187,6 +225,13 @@ export function createPlayView({ initialMatch, records, onChange, onRematch, onE
 
   function selectForCorrection(index) {
     correctedDart = correctedDart === index ? null : index;
+    isAddingDart = false;
+    render();
+  }
+
+  function selectForAdding() {
+    isAddingDart = !isAddingDart;
+    correctedDart = null;
     render();
   }
 
@@ -196,12 +241,19 @@ export function createPlayView({ initialMatch, records, onChange, onRematch, onE
     questions = openQuestions(questions, visit);
     setChildren(summary, [
       renderScoreboard(state),
-      state.winner === null && renderVisit(state, correctedDart, selectForCorrection),
+      state.winner === null &&
+        renderVisit(state, {
+          correctedDart,
+          isAddingDart,
+          onSelect: selectForCorrection,
+          onAdd: selectForAdding,
+        }),
     ]);
     inputArea.setNotice(renderNotice(state, visit));
     // The right score cannot be entered with the camera.
-    const needsNumbers = correctedDart !== null && inputArea.isShown('camera');
-    if (needsNumbers || correctedDart === null) {
+    const isEntering = correctedDart !== null || isAddingDart;
+    const needsNumbers = isEntering && inputArea.isShown('camera');
+    if (needsNumbers || !isEntering) {
       inputArea.force(needsNumbers ? 'numbers' : null);
     }
     inputArea.tabs.hidden = state.winner !== null;
@@ -216,7 +268,7 @@ export function createPlayView({ initialMatch, records, onChange, onRematch, onE
       return renderWinner(state, onRematch);
     }
     const [question] = questions;
-    if (!question || correctedDart !== null) {
+    if (!question || correctedDart !== null || isAddingDart) {
       return null;
     }
     return renderQuestion(question, answer, () =>
@@ -250,7 +302,7 @@ function actionButton(label, onclick) {
   return h('button', { type: 'button', onclick }, label);
 }
 
-function renderVisit(state, correctedDart, onSelect) {
+function renderVisit(state, { correctedDart, isAddingDart, onSelect, onAdd }) {
   const { visit, lastVisit, players, config } = state;
   const player = players[visit.player];
   const dartsLeft = DARTS_PER_VISIT - visit.hits.length;
@@ -263,12 +315,21 @@ function renderVisit(state, correctedDart, onSelect) {
           isCurrentCorrectable && correctedDart,
           onSelect,
         )
-      : h('span', { class: 'dart empty' }, '–'),
+      : h(
+          'button',
+          {
+            type: 'button',
+            class: 'dart empty',
+            'aria-label': `Add dart ${index + 1}`,
+            'aria-pressed': `${isAddingDart && index === visit.hits.length}`,
+            onclick: onAdd,
+          },
+          '+',
+        ),
   );
-  const hint =
-    correctedDart === null
-      ? state.game.hint(player.game, config.options, dartsLeft)
-      : 'Enter the right score';
+  const gameHint = state.game.hint(player.game, config.options, dartsLeft);
+  const addingHint = isAddingDart ? 'Enter the missing dart' : gameHint;
+  const hint = correctedDart === null ? addingHint : 'Enter the right score';
   return h(
     'section',
     { class: lastVisit && !isCurrentCorrectable ? 'visit has-last-visit' : 'visit' },
@@ -311,11 +372,11 @@ function renderQuestion(question, onAnswer, onOther) {
 }
 
 function renderLastVisit(visit, players, correctedDart, onSelect) {
-  const result = visit.isBust ? 'bust' : `total ${visitTotal(visit)}`;
   return h(
     'div',
     { class: 'last-visit' },
-    h('span', {}, `${players[visit.player].name}, ${result}:`),
+    h('span', { class: 'thrower' }, players[visit.player].name),
+    h('strong', { class: 'total' }, visit.isBust ? 'Bust' : `${visitTotal(visit)}`),
     visit.hits.map((hit, index) => dartButton(hit, index, correctedDart, onSelect)),
   );
 }

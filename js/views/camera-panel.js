@@ -11,6 +11,7 @@ import { project } from '../vision/homography.js';
 import { isTooStraight } from '../vision/camera-pose.js';
 import { Camera } from '../vision/camera.js';
 import { DartTracker } from '../vision/tracker.js';
+import { WHOLE_PICTURE, fromView, lensOf, toView, viewAround } from '../vision/zoom.js';
 import { drawOverlay } from './camera-overlay.js';
 import { h } from './dom.js';
 
@@ -59,6 +60,7 @@ const ERROR_TEXT = {
  * several options mean that the camera is not sure and `sighting` has the frames before and after, onFallen(index) when a seen dart drops from the board,
  * onTakeout(), and onBlocked() when something stays in front of the board. onActiveChange(isOn) and
  * onAligningChange(isAligning) tell what the panel shows: the alignment fills the whole screen.
+ * onAddDart() when the player wants to enter a dart that was not seen.
  */
 export function createCameraPanel({
   onDart,
@@ -67,14 +69,16 @@ export function createCameraPanel({
   onBlocked,
   onActiveChange,
   onAligningChange,
+  onAddDart,
 }) {
   const video = h('video', { muted: true, playsinline: true });
   // The attribute alone does not mute a video that is created from a script.
   video.muted = true;
   const overlay = h('canvas', { class: 'overlay' });
   const camera = new Camera(video);
-  let tracker = null;
+  /** Shares of the part of the picture that the camera has zoomed to. */
   let handles = null;
+  let tracker = null;
   let isCalibrating = false;
   let isVisitOpen = false;
   let tips = [];
@@ -95,6 +99,7 @@ export function createCameraPanel({
   const searchButton = button('Find board', calibrate);
   const rotateButton = button('Turn the 20', turnBoard);
   const doneButton = button('Alignment done', finishCalibration, 'primary');
+  const addButton = button('Add dart', onAddDart);
   const resetButton = button('Start over', resetTracker);
   const soundButton = button(soundLabel(), () => {
     muteSounds(!areSoundsMuted());
@@ -115,6 +120,7 @@ export function createCameraPanel({
       doneButton,
       searchButton,
       rotateButton,
+      addButton,
       calibrateButton,
       resetButton,
       soundButton,
@@ -139,15 +145,52 @@ export function createCameraPanel({
       showStatus(ERROR_TEXT[error.name] ?? `The camera did not start: ${error.message}`);
       return;
     }
+    showView();
+    const saved = load('calibration');
+    if (isValidHandles(saved?.handles) && saved.ratio === camera.ratio) {
+      handles = saved.handles;
+      finishCalibration();
+    } else {
+      calibrate();
+    }
+  }
+
+  /** `view` is the part of the whole picture to use. The handles stay where they are on the board. */
+  function zoomTo(view) {
+    const places = fromView(handles, camera.view);
+    camera.zoomTo(view);
+    handles = toView(places, view);
+    showView();
+  }
+
+  function zoomToBoard() {
+    zoomTo(WHOLE_PICTURE);
+    const mapping = currentMapping();
+    if (mapping) {
+      zoomTo(viewAround(mapping, camera.width, camera.height));
+    }
+  }
+
+  function showView() {
+    const { view } = camera;
     overlay.width = camera.width;
     overlay.height = camera.height;
     picture.style.setProperty('--ratio', camera.width / camera.height);
-    const saved = load('calibration');
-    if (isValidHandles(saved)) {
-      handles = saved;
-      finishCalibration();
-    } else {
-      handles = defaultHandles(camera.width / camera.height);
+    Object.assign(video.style, {
+      width: `${100 / view.width}%`,
+      height: `${100 / view.height}%`,
+      left: `${(-100 * view.x) / view.width}%`,
+      top: `${(-100 * view.y) / view.height}%`,
+    });
+  }
+
+  function saveCalibration() {
+    save('calibration', { handles: fromView(handles, camera.view), ratio: camera.ratio });
+  }
+
+  /** A turned phone gives a picture of another shape, where nothing is in its old place. */
+  function followTurn() {
+    if (camera.isTurned) {
       calibrate();
     }
   }
@@ -177,6 +220,9 @@ export function createCameraPanel({
   }
 
   function calibrate() {
+    camera.zoomTo(WHOLE_PICTURE);
+    showView();
+    handles ??= defaultHandles(camera.ratio);
     beginCalibration(CALIBRATION_TEXT.searching);
     searchBoard(performance.now() + SEARCH_DURATION_MS);
   }
@@ -187,7 +233,10 @@ export function createCameraPanel({
       const found = findBoard(camera.grabFrame());
       if (found) {
         handles = found;
-        const isStraight = isTooStraight(currentMapping(), camera.width, camera.height);
+        zoomToBoard();
+        // The wires are seen more accurately now.
+        handles = findBoard(camera.grabFrame()) ?? handles;
+        const isStraight = isTooStraight(currentMapping(), currentLens());
         showStatus(isStraight ? CALIBRATION_TEXT.straight : CALIBRATION_TEXT.found);
         redraw();
       } else if (performance.now() < deadline) {
@@ -225,15 +274,20 @@ export function createCameraPanel({
   }
 
   function finishCalibration() {
-    const mapping = currentMapping();
-    if (!mapping) {
+    if (!currentMapping()) {
       beginCalibration(CALIBRATION_TEXT.invalid);
       return;
     }
     clearTimeout(searchTimer);
-    save('calibration', handles);
+    zoomToBoard();
+    saveCalibration();
     isCalibrating = false;
-    tracker = new DartTracker({ width: camera.width, height: camera.height, ...mapping });
+    tracker = new DartTracker({
+      width: camera.width,
+      height: camera.height,
+      lens: currentLens(),
+      ...currentMapping(),
+    });
     clearInterval(timer);
     timer = setInterval(processFrame, FRAME_INTERVAL_MS);
     updateControls();
@@ -292,7 +346,7 @@ export function createCameraPanel({
       const { x, y } = project(mapping.boardToFrame, board);
       return { x: x / camera.width, y: y / camera.height };
     });
-    save('calibration', handles);
+    saveCalibration();
     tips = tips.map((tip) => project(movement, tip));
     movedNoticeEnd = performance.now() + MOVED_NOTICE_MS;
   }
@@ -304,6 +358,10 @@ export function createCameraPanel({
 
   function currentMapping() {
     return mappingFromHandles(handles, camera.width, camera.height);
+  }
+
+  function currentLens() {
+    return lensOf(camera.width, camera.height, camera.view);
   }
 
   function redraw() {
@@ -327,6 +385,7 @@ export function createCameraPanel({
     introduction.hidden = isOn;
     picture.hidden = !isOn;
     deviceSelect.hidden = !isCalibrating;
+    addButton.hidden = !isOn || isCalibrating;
     soundButton.hidden = !isOn || isCalibrating;
     calibrateButton.hidden = !isOn || isCalibrating;
     resetButton.hidden = !isOn || isCalibrating;
@@ -343,6 +402,7 @@ export function createCameraPanel({
     }
   }
 
+  video.addEventListener('resize', followTurn);
   enableHandleDragging(overlay, grabHandles, redraw);
   showControls();
 

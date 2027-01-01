@@ -93,8 +93,11 @@ const BOARD_ERRORS = [
   { x: 0, y: ALIGNMENT_MM, share: 0.15 },
   { x: 0, y: -ALIGNMENT_MM, share: 0.15 },
 ];
-/** Less likely hits than this are not asked about. */
-const LIKELY_SHARE = 0.15;
+/**
+ * Less likely hits than this are not asked about. In simulations 0.15 asked about 26% of the darts
+ * and 0.3 left many wrong ones without asking.
+ */
+const LIKELY_SHARE = 0.22;
 
 /** The different hits of the points: that of the first point, then the most common ones. */
 export function rankedHits(points) {

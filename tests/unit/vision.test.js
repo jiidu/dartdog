@@ -12,6 +12,7 @@ import { findTip } from '../../js/vision/dart-shape.js';
 import { project } from '../../js/vision/homography.js';
 import { levelAt } from '../../js/vision/steady.js';
 import { DartTracker } from '../../js/vision/tracker.js';
+import { fromView, lensOf, toView, viewAround } from '../../js/vision/zoom.js';
 
 const WIDTH = 960;
 const HEIGHT = 540;
@@ -34,7 +35,7 @@ function handlesFromSide(degrees) {
 }
 
 const mapping = mappingFromHandles(HANDLES, WIDTH, HEIGHT);
-const lift = createLift(mapping.boardToFrame, WIDTH, HEIGHT);
+const lift = createLift(mapping.boardToFrame, lensOf(WIDTH, HEIGHT));
 
 /** Repeatable noise, so a failure can be reproduced. */
 function createNoise() {
@@ -181,12 +182,39 @@ test('warns only when the camera is straight in front', () => {
   const isStraight = (degrees) =>
     isTooStraight(
       mappingFromHandles(handlesFromSide(degrees), WIDTH, HEIGHT),
-      WIDTH,
-      HEIGHT,
+      lensOf(WIDTH, HEIGHT),
     );
   assert.equal(isStraight(0), true);
   assert.equal(isStraight(30), false);
   assert.equal(isStraight(70), false);
+});
+
+test('a zoomed view has the whole board, and points keep their places', () => {
+  const view = viewAround(mapping, WIDTH, HEIGHT);
+  const edge = project(mapping.boardToFrame, polarToPoint(225, 90));
+  const [inView] = toView([{ x: edge.x / WIDTH, y: edge.y / HEIGHT }], view);
+  assert.ok(view.width < 0.9 && view.x >= 0 && view.x + view.width <= 1);
+  assert.ok(inView.x > 0 && inView.x < 1);
+  const [back] = fromView([inView], view);
+  assert.ok(Math.hypot(back.x - edge.x / WIDTH, back.y - edge.y / HEIGHT) < 1e-9);
+});
+
+test('a dart points to the same place when the picture is zoomed', () => {
+  const view = { x: 0.2, y: 0.1, width: 0.5, height: 0.8 };
+  const SCALE = 1.5;
+  const size = {
+    width: WIDTH * view.width * SCALE,
+    height: HEIGHT * view.height * SCALE,
+  };
+  const zoomed = mappingFromHandles(toView(HANDLES, view), size.width, size.height);
+  const zoomedLift = createLift(
+    zoomed.boardToFrame,
+    lensOf(size.width, size.height, view),
+  );
+  const whole = lift(T20, 100);
+  const part = zoomedLift(T20, 100);
+  assert.ok(Math.abs(part.x / SCALE + view.x * WIDTH - whole.x) < 0.01);
+  assert.ok(Math.abs(part.y / SCALE + view.y * HEIGHT - whole.y) < 0.01);
 });
 
 test('three darts are scored once each and then taken out', () => {
