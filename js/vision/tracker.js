@@ -13,6 +13,7 @@ import {
   toBlurredGray,
 } from './image.js';
 import { Steadier, edgeTolerance } from './steady.js';
+import { lensOf } from './zoom.js';
 
 /**
  * Limits as shares of the watched area. A dart seen from the side covers about one percent
@@ -65,9 +66,16 @@ const GROUP_REACH = 2;
  * the pixels where the dart shows.
  */
 export class DartTracker {
-  constructor({ width, height, boardToFrame, frameToBoard }) {
+  constructor({
+    width,
+    height,
+    boardToFrame,
+    frameToBoard,
+    lens = lensOf(width, height),
+  }) {
     this.width = width;
     this.height = height;
+    this.lens = lens;
     this.isWaitingTakeout = false;
     this.average = new FrameAverage(width * height);
     this.setView({ boardToFrame, frameToBoard });
@@ -82,7 +90,7 @@ export class DartTracker {
       width,
       height,
       frameToBoard,
-      lift: createLift(boardToFrame, width, height),
+      lift: createLift(boardToFrame, this.lens),
     };
     this.region = boardRegion(width, height, frameToBoard, boardToFrame);
     this.isBoard = new Uint8Array(width * height);

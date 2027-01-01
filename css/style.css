@@ -813,6 +813,7 @@ legend {
 
 .dart.empty {
   border: 1px solid var(--line);
+  background: none;
   color: var(--muted);
 }
 
@@ -823,17 +824,23 @@ legend {
 
 .total {
   align-self: center;
+  color: var(--text);
   font-family: var(--display);
-  font-size: 2.25rem;
+  font-size: 2.75rem;
   font-weight: 700;
   line-height: 1;
   text-align: right;
 }
 
+/* With the camera the players look from the throwing line, and there are no number buttons. */
+.play:has([data-shown='camera'] .camera:not(.off)) .total {
+  font-size: 3.5rem;
+}
+
 /* Always takes its space, so that the buttons below do not jump between darts. */
 .last-visit {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) repeat(3, 3.25rem);
+  grid-template-columns: minmax(0, 1fr) auto repeat(3, 3rem);
   align-items: center;
   gap: 0.35rem;
   min-height: var(--control);
@@ -841,7 +848,7 @@ legend {
   font-size: 0.9rem;
 }
 
-.last-visit span {
+.last-visit .thrower {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -857,6 +864,12 @@ legend {
   .visit:not(.has-last-visit) .last-visit {
     display: none;
   }
+}
+
+/* The picture of the camera needs the height too, and must not change its size between darts. */
+.play:has([data-shown='camera'] .camera:not(.off))
+  :is(.has-last-visit .darts, .visit:not(.has-last-visit) .last-visit) {
+  display: none;
 }
 
 /* The ways to score are on top of each other, and only one of them is seen. */
@@ -1299,18 +1312,21 @@ legend {
   min-height: 0;
 }
 
-/* As large as fits, in the shape of the camera picture: the points are placed by their share of it. */
+/*
+ * As large as fits, in the shape of the camera picture: the points are placed by their share of it.
+ * The video is larger than its frame when the camera has zoomed to the board.
+ */
 .picture {
   position: relative;
+  overflow: hidden;
+  border-radius: 0.5rem;
   width: min(100cqw, 100cqh * var(--ratio, 1));
   aspect-ratio: var(--ratio, 1);
 }
 
 .picture video {
-  display: block;
-  width: 100%;
-  height: 100%;
-  border-radius: 0.5rem;
+  position: absolute;
+  max-width: none;
 }
 
 .overlay {
@@ -1348,6 +1364,34 @@ legend {
   max-width: 100%;
 }
 
+/* During a game the picture is as large as possible: the status is on it, above any question. */
+.camera:not(.off, .aligning) {
+  position: relative;
+}
+
+.camera:not(.off, .aligning) .camera-status {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  min-height: 0;
+  padding: 0.15rem 0.5rem;
+  border-radius: 0.5rem;
+  background: rgb(0 0 0 / 65%);
+  color: var(--text);
+}
+
+.camera:not(.off, .aligning) .camera-buttons {
+  display: grid;
+  grid-auto-columns: auto;
+  grid-auto-flow: column;
+}
+
+.camera:not(.off, .aligning) .camera-buttons > * {
+  padding: 0.25rem;
+  font-size: 0.8rem;
+}
+
 /* The points have to be placed exactly, so the picture gets the whole screen. */
 .camera.aligning {
   position: fixed;
@@ -1361,7 +1405,54 @@ legend {
   flex-basis: 100%;
 }
 
+/* On its side the picture needs all of the height, so the rest goes beside it or on its edge. */
 @media (orientation: landscape) and (max-height: 34rem) {
+  .play:has([data-shown='camera'] .camera:not(.off)) {
+    grid-template-areas:
+      'header input'
+      'summary input'
+      'tabs actions';
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+
+    .summary {
+      --figure-height: 17dvh;
+    }
+
+    .crowded {
+      --figure-height: 7dvh;
+    }
+
+    .total {
+      font-size: 2.5rem;
+    }
+  }
+
+  /* A row for each player of cricket needs all of the height beside the picture. */
+  .play:has([data-shown='camera'] .camera:not(.off)):has(.table) {
+    --control: 2.25rem;
+    grid-template-areas:
+      'header input'
+      'summary input'
+      'summary actions'
+      'summary tabs';
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+  }
+
+  .camera:not(.off, .aligning) {
+    flex-direction: row;
+  }
+
+  .camera:not(.off, .aligning) .camera-buttons {
+    grid-auto-flow: row;
+    align-content: start;
+    width: 5.5rem;
+  }
+
+  .camera:not(.off, .aligning) .camera-buttons > * {
+    font-size: 0.9rem;
+  }
+
   .camera.aligning {
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);
@@ -1380,6 +1471,24 @@ legend {
 
   .camera.aligning .camera-buttons {
     align-content: end;
+  }
+}
+
+/* When there is room under the scores, all of the buttons go there. */
+@media (orientation: landscape) and (min-height: 22rem) and (max-height: 34rem) {
+  .play:has([data-shown='camera'] .camera:not(.off)):not(
+      :has(.crowded, .cricket, .table)
+    ) {
+    grid-template-areas:
+      'header input'
+      'summary input'
+      'actions input'
+      'tabs input';
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+
+    .total {
+      font-size: 3.5rem;
+    }
   }
 }
 

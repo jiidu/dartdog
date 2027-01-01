@@ -14,11 +14,10 @@ const MIN_PERSPECTIVE = 0.06;
 
 /**
  * Returns a function that gives the picture position of a point `height` millimetres in front
- * of the board, straight out from the board point { x, y }.
+ * of the board, straight out from the board point { x, y }. The lens is from `lensOf`.
  */
-export function createLift(boardToFrame, width, height) {
-  const centre = { x: width / 2, y: height / 2 };
-  const focal = focalLength(boardToFrame, centre, width);
+export function createLift(boardToFrame, { centre, pictureWidth }) {
+  const focal = focalLength(boardToFrame, centre, pictureWidth);
   const column = (index) => [
     (boardToFrame[index] - centre.x * boardToFrame[index + 6]) / focal,
     (boardToFrame[index + 3] - centre.y * boardToFrame[index + 6]) / focal,
@@ -108,9 +107,9 @@ export function limitToBoard(point) {
 const MIN_SIDE_VIEW = 0.3;
 
 /** True when the camera is so straight in front that the flights hide the points. */
-export function isTooStraight({ boardToFrame }, width, height) {
+export function isTooStraight({ boardToFrame }, lens) {
   const LENGTH_MM = 100;
-  const lift = createLift(boardToFrame, width, height);
+  const lift = createLift(boardToFrame, lens);
   const base = lift({ x: 0, y: 0 }, 0);
   const top = lift({ x: 0, y: 0 }, LENGTH_MM);
   const sizes = [lift({ x: LENGTH_MM, y: 0 }, 0), lift({ x: 0, y: LENGTH_MM }, 0)].map(
