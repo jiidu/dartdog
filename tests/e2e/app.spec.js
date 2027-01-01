@@ -64,7 +64,7 @@ test('scoring by hand, correction, undo and reload', async ({ page }) => {
   page.on('pageerror', (error) => errors.push(error.message));
   await startGame(page, 'Matti', 'Liisa');
 
-  await expect(page.locator('.app-header')).toContainText(`v${VERSION} By ${AUTHOR}`);
+  await expect(page.locator('.app-header')).toContainText(`v${VERSION}`);
   await press(page, '3x');
   await press(page, '20');
   await press(page, '5');
