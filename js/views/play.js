@@ -24,10 +24,12 @@ import { keepScreenOn } from '../wake-lock.js';
 import { createCelebration } from './celebration.js';
 import { createCameraPanel } from './camera-panel.js';
 import { h, setChildren } from './dom.js';
-import { createFeedbackSettings } from './feedback-settings.js';
 import { createHeader } from './header.js';
+import { createInputArea } from './input-area.js';
+import { createSettingsIcon } from './settings-icon.js';
 import { createBoardInput, createNumberPad } from './score-input.js';
 import { renderScoreboard } from './scoreboard.js';
+import { createSettingsDialog } from './settings-dialog.js';
 
 export function createPlayView({ initialMatch, records, onChange, onRematch, onExit }) {
   let match = initialMatch;
@@ -82,7 +84,20 @@ export function createPlayView({ initialMatch, records, onChange, onRematch, onE
       }
     },
     onBlocked: playNotRecognised,
+    onActiveChange: (isOn) =>
+      inputArea.tabButton('camera').classList.toggle('live', isOn),
+    onAligningChange(isAligning) {
+      // The alignment fills the screen, so nothing behind it may be reached with a keyboard.
+      [header, summary, actions, inputArea.tabs].forEach((element) => {
+        element.inert = isAligning;
+      });
+    },
   });
+  const inputArea = createInputArea([
+    { key: 'numbers', label: 'Numbers', element: createNumberPad(enterHit) },
+    { key: 'board', label: 'Board', element: createBoardInput(enterHit) },
+    { key: 'camera', label: 'Camera', element: camera.element },
+  ]);
 
   /**
    * Only darts seen by the camera make a sound: the players look at the board and not at the
@@ -112,6 +127,21 @@ export function createPlayView({ initialMatch, records, onChange, onRematch, onE
       onExit();
     }
   });
+  const actions = h('div', { class: 'actions' }, undoButton, endVisitButton);
+  const settings = createSettingsDialog();
+  const header = createHeader(
+    h(
+      'button',
+      {
+        type: 'button',
+        class: 'icon-button',
+        'aria-label': 'Settings',
+        onclick: settings.open,
+      },
+      createSettingsIcon(),
+    ),
+    exitButton,
+  );
 
   function answer(question, hit) {
     questions = questions.filter((other) => other !== question);
@@ -166,17 +196,32 @@ export function createPlayView({ initialMatch, records, onChange, onRematch, onE
     questions = openQuestions(questions, visit);
     setChildren(summary, [
       renderScoreboard(state),
-      state.winner === null
-        ? renderVisit(state, correctedDart, selectForCorrection)
-        : renderWinner(state, onRematch),
-      questions.length > 0 &&
-        renderQuestion(questions[0], answer, () =>
-          selectForCorrection(questions[0].position - visit.firstDart),
-        ),
+      state.winner === null && renderVisit(state, correctedDart, selectForCorrection),
     ]);
+    inputArea.setNotice(renderNotice(state, visit));
+    // The right score cannot be entered with the camera.
+    const needsNumbers = correctedDart !== null && inputArea.isShown('camera');
+    if (needsNumbers || correctedDart === null) {
+      inputArea.force(needsNumbers ? 'numbers' : null);
+    }
+    inputArea.tabs.hidden = state.winner !== null;
     undoButton.disabled = match.darts.length === 0;
     endVisitButton.disabled = state.winner !== null;
     camera.setVisitOpen(state.visit.hits.length > 0);
+  }
+
+  /** The winner or a question of the camera, in the place of the buttons. */
+  function renderNotice(state, visit) {
+    if (state.winner !== null) {
+      return renderWinner(state, onRematch);
+    }
+    const [question] = questions;
+    if (!question || correctedDart !== null) {
+      return null;
+    }
+    return renderQuestion(question, answer, () =>
+      selectForCorrection(question.position - visit.firstDart),
+    );
   }
 
   const letScreenSleep = keepScreenOn();
@@ -184,24 +229,14 @@ export function createPlayView({ initialMatch, records, onChange, onRematch, onE
   return {
     element: h(
       'main',
-      { class: 'play' },
-      createHeader(exitButton),
+      { class: 'view play' },
+      header,
       celebration.element,
       summary,
-      h(
-        'div',
-        { class: 'controls' },
-        createNumberPad(enterHit),
-        h('div', { class: 'pad-row actions' }, undoButton, endVisitButton),
-        h(
-          'details',
-          {},
-          h('summary', {}, 'Score on the board'),
-          createBoardInput(enterHit),
-        ),
-        camera.element,
-        createFeedbackSettings(),
-      ),
+      inputArea.element,
+      actions,
+      inputArea.tabs,
+      settings.element,
     ),
     destroy() {
       camera.stop();
@@ -236,7 +271,7 @@ function renderVisit(state, correctedDart, onSelect) {
       : 'Enter the right score';
   return h(
     'section',
-    { class: 'visit' },
+    { class: lastVisit && !isCurrentCorrectable ? 'visit has-last-visit' : 'visit' },
     h(
       'div',
       { class: 'visit-header' },
@@ -306,7 +341,7 @@ function visitTotal(visit) {
 function renderWinner(state, onRematch) {
   return h(
     'section',
-    { class: 'visit winner', role: 'status' },
+    { class: 'winner', role: 'status' },
     h('img', { src: 'icons/logo.svg', alt: '' }),
     h('h3', {}, `${state.players[state.winner].name} wins!`),
     h('button', { type: 'button', class: 'primary', onclick: onRematch }, 'Play again'),

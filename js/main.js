@@ -11,8 +11,6 @@ const root = document.getElementById('app');
 
 function showView(element) {
   root.replaceChildren(element);
-  // The start button is far down on a phone; without this the match would open scrolled down.
-  window.scrollTo(0, 0);
 }
 
 function showSetup() {

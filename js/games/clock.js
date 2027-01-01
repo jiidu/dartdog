@@ -11,6 +11,7 @@ export const clock = {
     {
       key: 'multipliers',
       label: 'Doubles and trebles',
+      summary: (label) => `Doubles and trebles: ${label.toLowerCase()}`,
       defaultValue: 'single',
       choices: [
         { value: 'single', label: 'One step' },

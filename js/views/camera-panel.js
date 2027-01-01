@@ -22,6 +22,10 @@ const SEARCH_INTERVAL_MS = 400;
 /** In time and not in attempts, so that a slow device does not keep the player waiting. */
 const SEARCH_DURATION_MS = 2400;
 
+const INTRODUCTION =
+  'The camera sees where the darts hit and keeps the score. Place it firmly, 30–70 degrees to the ' +
+  'side or above, with the whole board in view.';
+
 const CALIBRATION_TEXT = {
   searching: 'Looking for the board…',
   found:
@@ -53,9 +57,17 @@ const ERROR_TEXT = {
 /**
  * Camera scoring: start, calibration and watching. Reports via onDart(hit, options, sighting), where
  * several options mean that the camera is not sure and `sighting` has the frames before and after, onFallen(index) when a seen dart drops from the board,
- * onTakeout(), and onBlocked() when something stays in front of the board.
+ * onTakeout(), and onBlocked() when something stays in front of the board. onActiveChange(isOn) and
+ * onAligningChange(isAligning) tell what the panel shows: the alignment fills the whole screen.
  */
-export function createCameraPanel({ onDart, onFallen, onTakeout, onBlocked }) {
+export function createCameraPanel({
+  onDart,
+  onFallen,
+  onTakeout,
+  onBlocked,
+  onActiveChange,
+  onAligningChange,
+}) {
   const video = h('video', { muted: true, playsinline: true });
   // The attribute alone does not mute a video that is created from a script.
   video.muted = true;
@@ -77,18 +89,39 @@ export function createCameraPanel({ onDart, onFallen, onTakeout, onBlocked }) {
     'aria-label': 'Camera',
     onchange: () => start(deviceSelect.value),
   });
-  const startButton = button('Start camera', () => start());
+  const startButton = button('Start camera', () => start(), 'primary');
   const stopButton = button('Turn off', stop);
-  const calibrateButton = button('Align board', calibrate);
+  const calibrateButton = button('Align', calibrate);
   const searchButton = button('Find board', calibrate);
   const rotateButton = button('Turn the 20', turnBoard);
   const doneButton = button('Alignment done', finishCalibration, 'primary');
-  const resetButton = button('Board is empty, start over', resetTracker);
+  const resetButton = button('Start over', resetTracker);
   const soundButton = button(soundLabel(), () => {
     muteSounds(!areSoundsMuted());
     soundButton.textContent = soundLabel();
   });
+  const introduction = h('p', {}, INTRODUCTION);
   const picture = h('div', { class: 'picture' }, video, overlay);
+  const element = h(
+    'section',
+    { class: 'camera', 'aria-label': 'Camera' },
+    introduction,
+    status,
+    h('div', { class: 'picture-area' }, picture),
+    h(
+      'div',
+      { class: 'camera-buttons' },
+      startButton,
+      doneButton,
+      searchButton,
+      rotateButton,
+      calibrateButton,
+      resetButton,
+      soundButton,
+      deviceSelect,
+      stopButton,
+    ),
+  );
 
   async function start(deviceId) {
     if (!Camera.isSupported()) {
@@ -108,6 +141,7 @@ export function createCameraPanel({ onDart, onFallen, onTakeout, onBlocked }) {
     }
     overlay.width = camera.width;
     overlay.height = camera.height;
+    picture.style.setProperty('--ratio', camera.width / camera.height);
     const saved = load('calibration');
     if (isValidHandles(saved)) {
       handles = saved;
@@ -281,17 +315,26 @@ export function createCameraPanel({ onDart, onFallen, onTakeout, onBlocked }) {
   }
 
   function updateControls() {
+    showControls();
+    onActiveChange(camera.stream !== null);
+    onAligningChange(isCalibrating);
+  }
+
+  function showControls() {
     const isOn = camera.stream !== null;
     startButton.hidden = isOn;
     stopButton.hidden = !isOn;
+    introduction.hidden = isOn;
     picture.hidden = !isOn;
-    deviceSelect.hidden = !isOn;
-    soundButton.hidden = !isOn;
+    deviceSelect.hidden = !isCalibrating;
+    soundButton.hidden = !isOn || isCalibrating;
     calibrateButton.hidden = !isOn || isCalibrating;
     resetButton.hidden = !isOn || isCalibrating;
     doneButton.hidden = !isCalibrating;
     searchButton.hidden = !isCalibrating;
     rotateButton.hidden = !isCalibrating;
+    element.classList.toggle('off', !isOn);
+    element.classList.toggle('aligning', isCalibrating);
   }
 
   function showStatus(text) {
@@ -301,29 +344,10 @@ export function createCameraPanel({ onDart, onFallen, onTakeout, onBlocked }) {
   }
 
   enableHandleDragging(overlay, grabHandles, redraw);
-  updateControls();
+  showControls();
 
   return {
-    element: h(
-      'section',
-      { class: 'panel camera' },
-      h('h2', {}, 'Camera'),
-      status,
-      picture,
-      h(
-        'div',
-        { class: 'button-row' },
-        startButton,
-        doneButton,
-        searchButton,
-        rotateButton,
-        calibrateButton,
-        resetButton,
-        soundButton,
-        deviceSelect,
-        stopButton,
-      ),
-    ),
+    element,
     setVisitOpen(isOpen) {
       isVisitOpen = isOpen;
       syncTracker();

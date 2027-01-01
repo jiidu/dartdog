@@ -27,6 +27,8 @@
   --muted: #a9a9ae;
   --display: 'Barlow Condensed', 'Arial Narrow', sans-serif;
   --gap: 0.75rem;
+  /* Height of the buttons that are not stretched to fill the space. */
+  --control: 2.75rem;
   --radius: 0.375rem;
 }
 
@@ -76,13 +78,21 @@ select {
 
 button,
 select {
-  min-height: 2.75rem;
+  min-height: var(--control);
   padding: 0.4rem 0.9rem;
   border: 0;
   border-radius: var(--radius);
   background: var(--button);
   cursor: pointer;
   touch-action: manipulation;
+}
+
+/* A small screen needs the space, but a finger still has to hit the right button. */
+@media (max-height: 40rem) {
+  :root {
+    --gap: 0.5rem;
+    --control: 2.5rem;
+  }
 }
 
 button:active:enabled {
@@ -113,22 +123,12 @@ button.primary:hover:enabled {
   outline-offset: 2px;
 }
 
-.panel {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-content: start;
-  justify-items: start;
-  gap: var(--gap);
-}
-
 .note,
 .camera-status {
   color: var(--muted);
 }
 
-.button-row,
-.chips,
-.choices {
+.button-row {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
@@ -142,125 +142,250 @@ button.primary:hover:enabled {
   padding: 1rem;
 }
 
-/* Header */
+/*
+ * Views
+ *
+ * Every view is exactly as high as the screen, and its parts share the space, so that nothing has to
+ * be scrolled. Scrolling is only a last resort for a very small screen or very large letters.
+ */
+
+.view {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap);
+  height: 100dvh;
+  margin: 0 auto;
+  padding: var(--gap);
+  overflow: auto;
+}
 
 .app-header {
   display: flex;
-  grid-column: 1 / -1;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.5rem;
 }
 
 .app-header img {
-  width: 4.5rem;
+  width: var(--control);
 }
 
-.app-header h1 {
-  font-size: 2.25rem;
+.app-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.app-name h1 {
+  font-size: 1.5rem;
   line-height: 1;
 }
 
-.app-header button {
-  margin-left: auto;
+.version {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.65rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.version {
+.icon-button {
+  display: grid;
+  place-items: center;
+  width: var(--control);
+  padding: 0;
+}
+
+.icon {
+  width: 1.5rem;
+  fill: none;
+  stroke: currentcolor;
+}
+
+.tabs {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 0.25rem;
+  padding: 0.2rem;
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+
+.tabs button {
+  min-height: calc(var(--control) - 0.4rem);
+  padding: 0 0.25rem;
+  background: none;
   color: var(--muted);
-  font-size: 0.8rem;
+}
+
+.tabs button[aria-pressed='true'] {
+  background: var(--button-hover);
+  color: var(--text);
+  font-weight: 700;
+}
+
+/* Items that do not fit are on the next page */
+
+.pager {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-height: 0;
+}
+
+.pager-page {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.pager-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--muted);
+}
+
+.pager-controls button {
+  min-width: 4rem;
+  color: var(--text);
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+/* Dialogs */
+
+dialog {
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  background: var(--background);
+  color: var(--text);
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 70%);
+}
+
+.dialog-content {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--gap);
+  height: 100%;
+  padding: var(--gap);
+  overflow: auto;
+}
+
+.dialog-header,
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+@media (min-width: 48rem) and (min-height: 40rem) {
+  dialog {
+    width: 36rem;
+    height: fit-content;
+    border-radius: 0.75rem;
+  }
+
+  .players-dialog {
+    height: 38rem;
+  }
+
+  .dialog-content {
+    padding: 1.25rem;
+  }
+}
+
+.switch {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: var(--control);
+  cursor: pointer;
+}
+
+.switch input {
+  width: 1.25rem;
+  height: 1.25rem;
+  accent-color: var(--orange);
 }
 
 /* Setup */
 
-/* One narrow column on every screen: the choices are read from top to bottom. */
 .setup {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 1.75rem;
+  grid-template-rows: auto auto auto auto auto 1fr;
   max-width: 34rem;
-  margin: 0 auto;
-  padding: 1rem;
 }
 
-.setup .games {
-  justify-self: stretch;
+.card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.1rem 0.75rem;
+  align-items: center;
+  padding: 0.6rem 0.9rem;
+  background: var(--panel);
+  text-align: left;
+}
+
+.card-label {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+/* Two lines are enough for the rules; the names of eight players may be cut. */
+.card-value {
+  display: -webkit-box;
+  grid-row: 2;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+.players-card .card-value {
+  font-family: var(--display);
+  font-size: 1.4rem;
+  line-height: 1.15;
+}
+
+.card-action {
+  grid-row: 1 / 3;
+  grid-column: 2;
+  color: var(--orange);
 }
 
 .games .choices {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-.setup .games label > span {
-  align-content: center;
-  gap: 0.25rem;
-  height: 100%;
-  min-height: 3.5rem;
-  padding: 0.5rem;
-  line-height: 1.2;
+.games .choices label > span {
+  min-height: 3.25rem;
+  padding: 0.25rem;
   text-align: center;
 }
 
-.match-fields {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--gap) 1.25rem;
-}
-
 .start {
-  position: sticky;
-  bottom: 1rem;
-  min-height: 3.75rem;
+  min-height: 3.5rem;
   font-family: var(--display);
   font-size: 1.75rem;
 }
 
-.start:disabled {
-  background: var(--button);
-  color: var(--muted);
-  opacity: 1;
+.setup footer {
+  align-self: end;
+  font-size: 0.75rem;
 }
 
-.player-list {
-  width: 100%;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.player-list:empty {
-  display: none;
-}
-
-.player-list li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0.35rem 0;
-  border-bottom: 1px solid var(--line);
-  font-family: var(--display);
-  font-size: 1.5rem;
-}
-
-.player-list button {
-  background: none;
-  color: var(--muted);
-  font-family: system-ui, sans-serif;
-  font-size: 0.95rem;
-}
-
-.add-player {
-  display: flex;
-  gap: 0.5rem;
-  width: 100%;
-}
-
-.add-player input {
-  flex: 1;
-  min-width: 0;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--muted);
-  border-radius: var(--radius);
-  background: var(--background);
+footer a {
+  color: inherit;
 }
 
 fieldset {
@@ -271,12 +396,15 @@ fieldset {
 }
 
 legend {
-  margin-bottom: 0.35rem;
+  margin-bottom: 0.25rem;
   padding: 0;
   color: var(--muted);
+  font-size: 0.9rem;
 }
 
 .choices {
+  display: flex;
+  flex-wrap: wrap;
   gap: 0.35rem;
 }
 
@@ -295,9 +423,9 @@ legend {
 .choices label > span {
   display: grid;
   place-items: center;
-  min-width: 2.75rem;
-  min-height: 2.75rem;
-  padding: 0 0.8rem;
+  min-width: var(--control);
+  min-height: var(--control);
+  padding: 0 0.75rem;
   border-radius: var(--radius);
   background: var(--button);
 }
@@ -313,47 +441,212 @@ legend {
   outline-offset: 2px;
 }
 
-footer {
-  font-size: 0.85rem;
+.rule-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap);
 }
 
-footer a {
-  color: inherit;
+.field-number .choices {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.field-number .choices label > span {
+  min-width: 0;
+  padding: 0;
+}
+
+.chosen-players {
+  display: grid;
+  gap: var(--gap);
+}
+
+.player-list,
+.name-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.35rem;
+}
+
+.player-list {
+  margin: 0.35rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.player-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 0.6rem;
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+
+.player-list .name,
+.name-grid button {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.player-list button {
+  flex-shrink: 0;
+  background: none;
+  color: var(--muted);
+}
+
+.name-grid button {
+  padding: 0.4rem 0.6rem;
+  text-align: left;
+}
+
+.earlier-players {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-height: 0;
+}
+
+.add-player {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.add-player input {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--control);
+  padding: 0.4rem 0.75rem;
+  border: 1px solid var(--muted);
+  border-radius: var(--radius);
+  background: var(--background);
+}
+
+/* A phone on its side has room for two columns instead of height. */
+@media (orientation: landscape) and (max-height: 34rem) {
+  .setup {
+    grid-template-rows: auto auto auto 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-width: 56rem;
+  }
+
+  .setup > :is(.app-header, footer) {
+    grid-column: 1 / -1;
+  }
+
+  .setup .players-card {
+    grid-row: 2;
+  }
+
+  .setup .rules-card {
+    grid-row: 3;
+  }
+
+  .setup .games {
+    grid-row: 2;
+    grid-column: 2;
+  }
+
+  .setup .start {
+    grid-row: 3;
+    grid-column: 2;
+  }
+
+  .rule-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .field-number {
+    grid-row: 1 / 3;
+    grid-column: 2;
+  }
+
+  /* Four rows of players, and three rows above them. */
+  .players-dialog {
+    --control: 2.25rem;
+  }
+
+  .players-dialog .dialog-content {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .players-dialog .dialog-header {
+    grid-column: 1 / -1;
+  }
+
+  .chosen-players {
+    align-content: start;
+    gap: 0.3rem;
+  }
+
+  .card {
+    align-content: center;
+  }
+
+  .stats {
+    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-width: 56rem;
+  }
+
+  .stats > :is(.app-header, .stats-content, .note) {
+    grid-column: 1 / -1;
+  }
+}
+
+/* On a tall screen the main choices can be larger. */
+@media (min-height: 44rem) {
+  .games .choices label > span {
+    min-height: 4.25rem;
+  }
+
+  .start {
+    min-height: 4.25rem;
+  }
 }
 
 /* Play */
 
 .play {
-  display: grid;
-  gap: 1rem;
-  max-width: 90rem;
-  margin: 0 auto;
-  padding: 1rem;
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+  gap: 0.4rem;
+  max-width: 100rem;
+  padding: 0.4rem 0.6rem;
 }
 
-.summary,
-.controls {
+.play .app-header {
+  gap: 0.35rem;
+}
+
+.play .app-header button:not(.icon-button) {
+  padding: 0 0.6rem;
+}
+
+.summary {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
-  gap: var(--gap);
+  gap: 0.4rem;
   min-width: 0;
-}
-
-@media (min-width: 60rem) {
-  .play {
-    grid-template-columns: 1.2fr 1fr;
-  }
+  /* The height that one line of scores may take, so that the buttons always have room. */
+  --figure-height: 12dvh;
 }
 
 .scoreboard {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
-  gap: 0.5rem;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  gap: 0.35rem;
 }
 
 .player {
+  container-type: inline-size;
   min-width: 0;
-  padding: 0.9rem 1rem;
+  padding: 0.35rem 0.6rem;
   border-radius: var(--radius);
 }
 
@@ -369,30 +662,58 @@ footer a {
 
 .player h2 {
   overflow: hidden;
+  font-size: 1.25rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* Has to be readable from the throwing line, more than two metres away. */
+/*
+ * Has to be readable from the throwing line, more than two metres away: as large as the width of the
+ * card and the height of the screen allow.
+ */
 .figure {
   font-family: var(--display);
-  font-size: clamp(5rem, 13vw, 11rem);
+  font-size: min(60cqw, var(--figure-height));
   font-weight: 700;
   line-height: 0.9;
 }
 
+/* Hits and darts, such as 120/360, are longer than a score. */
+.practice .figure {
+  font-size: min(32cqw, var(--figure-height));
+}
+
+/* What does not fit the line is left out instead of being cut in the middle. */
 .details {
   display: flex;
   flex-wrap: wrap;
   column-gap: 0.75rem;
+  height: 1.3em;
+  overflow: hidden;
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: 0.8rem;
+  line-height: 1.3;
+}
+
+.crowded {
+  --figure-height: 6dvh;
+}
+
+.crowded .player {
+  padding: 0.2rem 0.5rem;
+}
+
+.crowded .player h2 {
+  font-size: 1rem;
+}
+
+.cricket {
+  --figure-height: 7dvh;
 }
 
 .marks {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  margin: 0.4rem 0;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   text-align: center;
 }
 
@@ -402,13 +723,52 @@ footer a {
 }
 
 .marks dd {
-  font-size: 1.25rem;
+  font-size: 1rem;
   line-height: 1.2;
+}
+
+/* One row for each player, and the numbers only above the first one. */
+.scoreboard.table {
+  gap: 0;
+}
+
+.table .player {
+  display: grid;
+  grid-template-columns: 1.2fr 0.6fr 2.3fr 1.1fr;
+  align-items: end;
+  gap: 0.35rem;
+  padding: 0 0.4rem;
+}
+
+.table .player > * {
+  min-width: 0;
+}
+
+.table .player h2 {
+  font-size: 1rem;
+}
+
+.table .figure {
+  font-size: 1.15rem;
+  line-height: 1.1;
+}
+
+.table .marks dd {
+  font-size: 0.9rem;
+}
+
+.table .player:not(:first-child) dt {
+  display: none;
+}
+
+.table .details {
+  column-gap: 0.3rem;
+  font-size: 0.65rem;
 }
 
 .visit {
   display: grid;
-  gap: 0.5rem;
+  gap: 0.35rem;
 }
 
 .visit-header {
@@ -420,13 +780,18 @@ footer a {
 
 .visit h3 {
   overflow: hidden;
-  font-size: 1.4rem;
+  font-size: 1.2rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.winner h3 {
-  white-space: normal;
+.hint {
+  flex-shrink: 0;
+  color: var(--orange);
+  font-family: var(--display);
+  font-size: 1.3rem;
+  font-weight: 700;
+  line-height: 1.1;
 }
 
 .darts {
@@ -438,10 +803,11 @@ footer a {
 .dart {
   display: grid;
   place-items: center;
-  min-height: 3.25rem;
+  min-height: var(--control);
+  padding: 0;
   border-radius: var(--radius);
   font-family: var(--display);
-  font-size: 1.75rem;
+  font-size: 1.5rem;
   font-weight: 700;
 }
 
@@ -452,77 +818,151 @@ footer a {
 
 .dart[aria-pressed='true'] {
   outline: 3px solid var(--orange);
+  outline-offset: -3px;
 }
 
 .total {
   align-self: center;
   font-family: var(--display);
-  font-size: 2.5rem;
+  font-size: 2.25rem;
   font-weight: 700;
   line-height: 1;
   text-align: right;
 }
 
-.hint {
-  flex-shrink: 0;
-  color: var(--orange);
-  font-family: var(--display);
-  font-size: 1.6rem;
-  font-weight: 700;
-  line-height: 1.3;
-}
-
 /* Always takes its space, so that the buttons below do not jump between darts. */
 .last-visit {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(3, 3.25rem);
   align-items: center;
-  gap: 0.35rem 0.5rem;
-  min-height: 2.75rem;
+  gap: 0.35rem;
+  min-height: var(--control);
   color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.last-visit span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .last-visit .dart {
-  min-width: 2.75rem;
-  min-height: 2.75rem;
-  padding: 0.25rem 0.6rem;
   font-size: 1.25rem;
 }
 
+/* On a low screen the darts of the last turn are in the place of the empty ones. */
+@media (max-height: 42rem) {
+  .has-last-visit .darts,
+  .visit:not(.has-last-visit) .last-visit {
+    display: none;
+  }
+}
+
+/* The ways to score are on top of each other, and only one of them is seen. */
+.input-area {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+}
+
+.input-area > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.input-panel {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Not `display: none`, which would stop the video of the camera in some browsers. */
+.input-panel[inert] {
+  opacity: 0;
+}
+
+/* Hides the buttons under it, so that it is always clear what to press. */
+.notice {
+  z-index: 1;
+  display: grid;
+  align-content: center;
+  background: var(--background);
+}
+
+/* The camera goes on behind the question, and what it says has to be seen. */
+.input-area[data-shown='camera'] .notice:has(.question) {
+  align-self: end;
+}
+
+.question {
+  display: grid;
+  gap: var(--gap);
+  padding: 0.75rem;
+  border: 2px solid var(--orange);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+
+.question .button-row button {
+  flex: 1;
+  min-height: 3.25rem;
+  font-family: var(--display);
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
 .winner {
-  justify-items: start;
+  display: grid;
+  justify-items: center;
+  gap: var(--gap);
+  text-align: center;
 }
 
 .winner img {
-  width: 6rem;
+  width: min(8rem, 16dvh);
 }
 
 .winner h3 {
   color: var(--orange);
-  font-size: clamp(2.25rem, 7vw, 4rem);
+  font-size: clamp(2rem, 8dvh, 4rem);
+  overflow-wrap: anywhere;
+}
+
+.winner button {
+  min-height: 3.5rem;
+  padding: 0 2rem;
+  font-family: var(--display);
+  font-size: 1.5rem;
 }
 
 .pad {
   display: grid;
-  gap: 0.4rem;
+  grid-template-rows: repeat(6, minmax(1.5rem, 1fr));
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.3rem;
 }
 
 .pad-row {
   display: grid;
-  grid-auto-columns: 1fr;
+  grid-auto-columns: minmax(0, 1fr);
   grid-auto-flow: column;
-  gap: 0.4rem;
+  gap: 0.3rem;
 }
 
 .pad-numbers {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 0.4rem;
+  grid-row: span 4;
+  grid-template-rows: subgrid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.3rem;
 }
 
 .pad button {
-  min-height: 3.5rem;
-  padding: 0.25rem;
+  min-height: 0;
+  padding: 0;
   font-family: var(--display);
   font-size: 1.75rem;
   font-weight: 700;
@@ -565,10 +1005,137 @@ footer a {
   box-shadow: inset 0 0 0 2px var(--multiplier);
 }
 
+.actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.3rem;
+}
+
 .actions button {
   padding: 0.25rem;
   background: none;
   box-shadow: inset 0 0 0 1px var(--line);
+}
+
+/* The camera is on, even if something else is shown. */
+.tabs .live::after {
+  content: '';
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-left: 0.4rem;
+  border-radius: 50%;
+  background: var(--treble);
+}
+
+/* The smallest phones, with the bars of the browser: the number buttons need the height most. */
+@media (orientation: portrait) and (max-height: 36rem) {
+  .play {
+    --control: 2.125rem;
+    gap: 0.3rem;
+  }
+
+  .summary,
+  .visit {
+    gap: 0.25rem;
+  }
+
+  .pad button {
+    font-size: 1.5rem;
+  }
+
+  .table .player h2,
+  .table .figure {
+    font-size: 0.95rem;
+  }
+
+  .table .marks dt,
+  .table .marks dd {
+    font-size: 0.75rem;
+  }
+}
+
+@media (orientation: landscape) {
+  .play {
+    grid-template-areas:
+      'header input'
+      'summary input'
+      'summary actions'
+      'summary tabs';
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 1rem;
+  }
+
+  .play .app-header {
+    grid-area: header;
+  }
+
+  .summary {
+    grid-area: summary;
+    --figure-height: 24dvh;
+  }
+
+  .crowded {
+    --figure-height: 12dvh;
+  }
+
+  .cricket {
+    --figure-height: 14dvh;
+  }
+
+  .input-area {
+    grid-area: input;
+  }
+
+  .actions {
+    grid-area: actions;
+  }
+
+  .play > .tabs {
+    grid-area: tabs;
+  }
+}
+
+/* A large screen is looked at from further away. */
+@media (min-width: 48rem) and (min-height: 40rem) {
+  .play {
+    gap: 0.75rem 1.5rem;
+    padding: 1rem;
+  }
+
+  .summary {
+    gap: 1rem;
+  }
+
+  .player {
+    padding: 0.9rem 1rem;
+  }
+
+  .player h2,
+  .visit h3,
+  .hint {
+    font-size: 1.6rem;
+  }
+
+  .table .player {
+    padding: 0.2rem 0.75rem;
+  }
+
+  .table .player h2,
+  .table .figure,
+  .table .marks dd {
+    font-size: 1.5rem;
+  }
+
+  .marks dd {
+    font-size: 1.25rem;
+  }
+
+  .details,
+  .table .details {
+    font-size: 0.9rem;
+  }
 }
 
 /* Over the game but never in the way of a tap. */
@@ -649,127 +1216,10 @@ footer a {
   }
 }
 
-details > summary {
-  padding: 0.75rem 0;
-  cursor: pointer;
-}
-
-.settings label {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  min-height: 2.75rem;
-  cursor: pointer;
-}
-
-.settings input {
-  width: 1.25rem;
-  height: 1.25rem;
-  accent-color: var(--orange);
-}
-
-/* On a phone the score, the visit and all buttons fit the screen without scrolling. */
-@media (max-width: 40rem) {
-  .play {
-    gap: 0.3rem;
-    padding: 0.3rem 0.6rem 1rem;
-  }
-
-  .summary,
-  .controls,
-  .pad,
-  .pad-row,
-  .pad-numbers {
-    gap: 0.3rem;
-  }
-
-  .play .app-header img {
-    width: 2.75rem;
-  }
-
-  .play .version {
-    font-size: 0.7rem;
-    white-space: nowrap;
-  }
-
-  .play .app-header h1 {
-    font-size: 1.5rem;
-  }
-
-  .scoreboard {
-    grid-template-columns: repeat(auto-fit, minmax(4.75rem, 1fr));
-    gap: 0.35rem;
-  }
-
-  /* Seven columns of cricket marks need half of the screen. */
-  .scoreboard.cricket {
-    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
-  }
-
-  .player {
-    padding: 0.35rem 0.6rem;
-  }
-
-  .player h2 {
-    font-size: 1.2rem;
-  }
-
-  .figure {
-    font-size: clamp(2.75rem, 17vw, 4.25rem);
-    line-height: 0.85;
-  }
-
-  .cricket .figure {
-    font-size: 2.25rem;
-  }
-
-  .marks {
-    margin: 0;
-  }
-
-  .marks dd {
-    font-size: 1rem;
-  }
-
-  .details {
-    overflow: hidden;
-    font-size: 0.75rem;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .visit {
-    gap: 0.25rem;
-  }
-
-  .visit h3 {
-    font-size: 1.1rem;
-  }
-
-  .dart {
-    min-height: 2.75rem;
-    font-size: 1.5rem;
-  }
-
-  .hint {
-    font-size: 1.2rem;
-    line-height: 1.1;
-  }
-
-  .last-visit {
-    font-size: 0.85rem;
-  }
-
-  .pad button {
-    min-height: 2.75rem;
-  }
-}
-
 .board {
   display: block;
   width: 100%;
-  max-width: 34rem;
-  margin: 0 auto;
+  height: 100%;
   cursor: crosshair;
   touch-action: manipulation;
 }
@@ -811,14 +1261,55 @@ details > summary {
 
 /* Camera */
 
+.camera {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.camera.off {
+  align-items: center;
+  justify-content: center;
+  gap: var(--gap);
+  max-width: 34rem;
+  margin: 0 auto;
+  text-align: center;
+}
+
+.camera.off .picture-area {
+  display: none;
+}
+
+/* Room for two lines, so that the picture does not jump when the text changes. */
+.camera-status {
+  min-height: 2.6em;
+  font-size: 0.9rem;
+  line-height: 1.3;
+}
+
+.camera.off .camera-status {
+  min-height: 0;
+}
+
+.picture-area {
+  container-type: size;
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-height: 0;
+}
+
+/* As large as fits, in the shape of the camera picture: the points are placed by their share of it. */
 .picture {
   position: relative;
-  width: 100%;
+  width: min(100cqw, 100cqh * var(--ratio, 1));
+  aspect-ratio: var(--ratio, 1);
 }
 
 .picture video {
   display: block;
   width: 100%;
+  height: 100%;
   border-radius: 0.5rem;
 }
 
@@ -830,48 +1321,96 @@ details > summary {
   touch-action: none;
 }
 
-.camera select {
+.camera-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.camera-buttons > * {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0.25rem 0.5rem;
+  font-size: 0.9rem;
+}
+
+.camera-buttons .primary {
+  font-size: 1rem;
+}
+
+.camera.off .primary {
+  min-height: 3.25rem;
+  padding: 0 1.5rem;
+  font-size: 1.1rem;
+}
+
+.camera-buttons select {
   max-width: 100%;
 }
 
-/* The camera asks for help */
-.question {
-  border: 1px solid var(--orange);
-  border-radius: var(--radius);
-  margin-top: var(--gap);
-  padding: 0.6rem 0.75rem;
+/* The points have to be placed exactly, so the picture gets the whole screen. */
+.camera.aligning {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  padding: var(--gap);
+  background: var(--background);
 }
 
-.question p {
-  margin: 0 0 0.5rem;
+.camera.aligning .primary {
+  flex-basis: 100%;
+}
+
+@media (orientation: landscape) and (max-height: 34rem) {
+  .camera.aligning {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) 13rem;
+    gap: var(--gap);
+  }
+
+  .camera.aligning .picture-area {
+    grid-row: 1 / 3;
+    grid-column: 1;
+  }
+
+  .camera.aligning :is(.camera-status, .camera-buttons) {
+    grid-column: 2;
+  }
+
+  .camera.aligning .camera-buttons {
+    align-content: end;
+  }
 }
 
 /* Statistics */
 
 .stats {
+  grid-template-rows: auto auto auto minmax(0, 1fr);
+  max-width: 44rem;
+}
+
+.stats-choice {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 1.25rem;
-  max-width: 34rem;
-  margin: 0 auto;
-  padding: 1rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.stats-choice select {
+  min-width: 0;
+}
+
+.stats .tabs button {
+  font-size: 0.9rem;
 }
 
 .stats-content {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 2rem;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
 
-.stats h3 {
-  font-size: 1.4rem;
-}
-
-.stats .panel {
-  justify-items: stretch;
-}
-
-.tips ul {
+.tips {
   display: grid;
   gap: 0.75rem;
   margin: 0;
@@ -886,28 +1425,43 @@ details > summary {
 
 .tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
-  gap: 0.5rem;
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  gap: 0.4rem;
 }
 
 .tiles > div {
-  padding: 0.6rem 0.75rem;
+  padding: 0.5rem 0.6rem;
   border-radius: var(--radius);
   background: var(--panel);
 }
 
 .tiles dt {
+  overflow: hidden;
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .tiles dd {
   font-family: var(--display);
-  font-size: 1.6rem;
+  font-size: 1.5rem;
   font-weight: 700;
+  line-height: 1.2;
+}
+
+@media (min-width: 40rem) {
+  .tiles {
+    grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  }
 }
 
 figure {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-height: 0;
   margin: 0;
 }
 
@@ -940,11 +1494,13 @@ figcaption {
   background: var(--muted);
 }
 
-/* Sideways strokes read the chart, and up and down still scrolls the page. */
+/* Strokes on the chart read it instead of moving the page. */
 .trend {
   display: block;
+  flex: 0 1 auto;
   width: 100%;
-  touch-action: pan-y;
+  min-height: 0;
+  touch-action: none;
 }
 
 .trend .grid {

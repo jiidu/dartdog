@@ -3,8 +3,11 @@ import { toCsv, toJson } from '../stats/export.js';
 import { playerNames, playerStats, targetRate } from '../stats/player-stats.js';
 import { percent, practiceTips } from '../stats/tips.js';
 import { download } from './download.js';
+import { createDialog } from './dialog.js';
 import { h, setChildren } from './dom.js';
 import { createHeader } from './header.js';
+import { createPager } from './pager.js';
+import { createTabs } from './tabs.js';
 import { createTrendChart, formatDate } from './trend-chart.js';
 
 /** The average of each game in words. */
@@ -15,97 +18,144 @@ const UNITS = {
   practice: 'Hits per turn',
 };
 const TARGET_TITLES = { x01: 'Doubles', clock: 'Numbers' };
-const MAX_LISTED_MATCHES = 50;
 
 export function createStatsView({ history, onBack }) {
   const names = playerNames(history);
-  const content = h('div', { class: 'stats-content' });
-
-  function showPlayer(name) {
-    const stats = playerStats(history, name);
-    setChildren(content, [renderTips(practiceTips(stats)), stats.map(renderGame)]);
-  }
-
-  const view = h(
+  const exportDialog = createExportDialog(history);
+  return h(
     'main',
-    { class: 'stats' },
-    createHeader(h('button', { type: 'button', onclick: onBack }, 'Back')),
-    h('h2', {}, 'Statistics'),
+    { class: 'view stats' },
+    createHeader(
+      names.length > 0 &&
+        h('button', { type: 'button', onclick: exportDialog.open }, 'Export'),
+      h('button', { type: 'button', onclick: onBack }, 'Back'),
+    ),
     names.length === 0
       ? h('p', { class: 'note' }, 'Play a game, and your statistics appear here.')
-      : [playerChoice(names, showPlayer), content, renderExport(history)],
+      : createPlayerStats(history, names),
+    exportDialog.element,
   );
-  if (names.length > 0) {
-    showPlayer(names[0]);
-  }
-  return view;
 }
 
-function playerChoice(names, onSelect) {
-  return h(
-    'fieldset',
-    {},
-    h('legend', {}, 'Player'),
-    h(
-      'div',
-      { class: 'choices' },
-      names.map((name, index) =>
-        h(
-          'label',
-          {},
-          h('input', {
-            type: 'radio',
-            name: 'player',
-            checked: index === 0,
-            onchange: () => onSelect(name),
-          }),
-          h('span', {}, name),
-        ),
-      ),
-    ),
+/** One player, one game and one subject at a time, so that it all fits the screen. */
+function createPlayerStats(history, names) {
+  let games = [];
+  let game = null;
+  let subjectKey = 'figures';
+
+  const playerSelect = createSelect('Player', names, showPlayer);
+  const gameSelect = createSelect('Game', [], showGame);
+  const subjects = h('div', { class: 'subjects' });
+  const content = h('div', { class: 'stats-content' });
+
+  function showPlayer() {
+    games = playerStats(history, playerSelect.value);
+    const titles = games.map(({ title }) => title);
+    const previous = gameSelect.value;
+    setOptions(gameSelect, titles);
+    gameSelect.value = titles.includes(previous) ? previous : titles[0];
+    showGame();
+  }
+
+  function showGame() {
+    game = games.find(({ title }) => title === gameSelect.value);
+    const available = SUBJECTS.filter(({ isAvailable }) => isAvailable?.(game) ?? true);
+    if (!available.some(({ key }) => key === subjectKey)) {
+      subjectKey = available[0].key;
+    }
+    const tabs = createTabs(
+      available.map(({ key, label }) => ({ key, label: label(game) })),
+      subjectKey,
+      (key) => {
+        subjectKey = key;
+        tabs.select(key);
+        showSubject();
+      },
+    );
+    setChildren(subjects, [tabs.element]);
+    showSubject();
+  }
+
+  function showSubject() {
+    const { render } = SUBJECTS.find(({ key }) => key === subjectKey);
+    setChildren(content, [render(game, games)]);
+  }
+
+  showPlayer();
+  return [
+    h('div', { class: 'stats-choice' }, playerSelect, gameSelect),
+    subjects,
+    content,
+  ];
+}
+
+const SUBJECTS = [
+  { key: 'figures', label: () => 'Figures', render: renderFigures },
+  { key: 'curve', label: () => 'Curve', render: renderCurve },
+  {
+    key: 'targets',
+    label: ({ game }) => TARGET_TITLES[game.id],
+    render: ({ targets }) => renderTargets(targets),
+    isAvailable: ({ targets }) => targets.size > 0,
+  },
+  {
+    key: 'matches',
+    label: () => 'Matches',
+    render: ({ matches }) => renderMatches(matches),
+  },
+  {
+    key: 'tips',
+    label: () => 'Tips',
+    render: (_, games) => renderTips(practiceTips(games)),
+  },
+];
+
+function createSelect(label, values, onchange) {
+  const select = h('select', { 'aria-label': label, onchange });
+  setOptions(select, values);
+  return select;
+}
+
+function setOptions(select, values) {
+  setChildren(
+    select,
+    values.map((value) => h('option', { value }, value)),
   );
 }
 
 function renderTips(tips) {
-  return h(
-    'section',
-    { class: 'panel tips' },
-    h('h3', {}, 'What to practise'),
-    tips.length === 0
-      ? h(
-          'p',
-          { class: 'note' },
-          'Nothing stands out yet. Tips appear when there are enough darts to tell skill from luck.',
-        )
-      : h(
-          'ul',
-          {},
-          tips.map(({ title, text }) =>
-            h('li', {}, h('strong', {}, title), h('p', {}, text)),
-          ),
-        ),
+  if (tips.length === 0) {
+    return h(
+      'p',
+      { class: 'note' },
+      'Nothing stands out yet. Tips appear when there are enough darts to tell skill from luck.',
+    );
+  }
+  return createFilledPager(
+    tips.map(({ title, text }) => h('li', {}, h('strong', {}, title), h('p', {}, text))),
+    (items) => h('ul', { class: 'tips' }, items),
   );
 }
 
-function renderGame(stats) {
-  const { game, title, matches, targets } = stats;
-  return h(
-    'section',
-    { class: 'panel' },
-    h('h3', {}, title),
-    h(
-      'dl',
-      { class: 'tiles' },
-      figures(stats).map(([label, value]) =>
-        h('div', {}, h('dt', {}, label), h('dd', {}, value)),
-      ),
+function renderFigures(stats) {
+  return createFilledPager(
+    figures(stats).map(([label, value]) =>
+      h('div', {}, h('dt', {}, label), h('dd', {}, value)),
     ),
-    matches.length > 1
-      ? createTrendChart(matches, UNITS[game.id])
-      : h('p', { class: 'note' }, 'The curve starts from the second match.'),
-    targets.size > 0 && renderTargets(TARGET_TITLES[game.id], targets),
-    renderMatches(matches),
+    (tiles) => h('dl', { class: 'tiles' }, tiles),
   );
+}
+
+function renderCurve({ game, matches }) {
+  return matches.length > 1
+    ? createTrendChart(matches, UNITS[game.id])
+    : h('p', { class: 'note' }, 'The curve starts from the second match.');
+}
+
+function createFilledPager(items, render) {
+  const pager = createPager(render);
+  pager.setItems(items);
+  return pager.element;
 }
 
 function figures(stats) {
@@ -138,69 +188,59 @@ function figures(stats) {
     ['Finishing', rate === null ? '–' : percent(rate)],
     ['Best checkout', x01.highestCheckout === 0 ? '–' : `${x01.highestCheckout}`],
     ['Best turn', `${x01.highestVisit}`],
-    ['100+ / 140+ / 180', `${x01.tons} / ${x01.highTons} / ${x01.maximums}`],
+    ['100+/140+/180', `${x01.tons} / ${x01.highTons} / ${x01.maximums}`],
     ...[...x01.bestLegs]
       .sort(([a], [b]) => b - a)
       .map(([startScore, darts]) => [`Best leg of ${startScore}`, `${darts} darts`]),
   ];
 }
 
-function renderTargets(title, targets) {
+function renderTargets(targets) {
   const rows = [...targets]
     .sort(([, a], [, b]) => b.tries - a.tries)
     .map(([name, { tries, hits }]) => [name, tries, hits, percent(hits / tries)]);
-  return h(
-    'details',
-    {},
-    h('summary', {}, title),
-    renderTable(['Target', 'Darts', 'Hits', 'Share'], rows),
-  );
+  return renderTable(['Target', 'Darts', 'Hits', 'Share'], rows);
 }
 
 function renderMatches(matches) {
-  const latestFirst = [...matches].reverse().slice(0, MAX_LISTED_MATCHES);
-  const rows = latestFirst.map((match) => [
-    formatDate(match),
-    match.darts,
-    match.average.toFixed(1),
-    match.trend.toFixed(1),
-  ]);
-  return h(
-    'details',
-    {},
-    h('summary', {}, 'Matches'),
-    renderTable(['Date', 'Darts', 'Average', 'Latest 5'], rows),
-  );
+  const rows = [...matches]
+    .reverse()
+    .map((match) => [
+      formatDate(match),
+      match.darts,
+      match.average.toFixed(1),
+      match.trend.toFixed(1),
+    ]);
+  return renderTable(['Date', 'Darts', 'Average', 'Latest 5'], rows);
 }
 
 function renderTable(columns, rows) {
-  return h(
-    'table',
-    {},
+  const rowElements = rows.map((row) =>
     h(
-      'thead',
+      'tr',
+      {},
+      row.map((cell) => h('td', {}, `${cell}`)),
+    ),
+  );
+  return createFilledPager(rowElements, (shownRows) =>
+    h(
+      'table',
       {},
       h(
-        'tr',
+        'thead',
         {},
-        columns.map((column) => h('th', { scope: 'col' }, column)),
-      ),
-    ),
-    h(
-      'tbody',
-      {},
-      rows.map((row) =>
         h(
           'tr',
           {},
-          row.map((cell) => h('td', {}, `${cell}`)),
+          columns.map((column) => h('th', { scope: 'col' }, column)),
         ),
       ),
+      h('tbody', {}, shownRows),
     ),
   );
 }
 
-function renderExport(history) {
+function createExportDialog(history) {
   const exportButton = (label, type, extension, convert) =>
     h(
       'button',
@@ -210,10 +250,9 @@ function renderExport(history) {
       },
       label,
     );
-  return h(
-    'section',
-    { class: 'panel' },
-    h('h3', {}, 'Export'),
+  return createDialog(
+    'Export',
+    {},
     h('p', { class: 'note' }, 'The statistics of all players are only in this browser.'),
     h(
       'div',

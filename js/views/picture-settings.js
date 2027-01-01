@@ -2,6 +2,7 @@ import { isCollecting, setCollecting } from '../samples/collector.js';
 import { toFileParts } from '../samples/export.js';
 import { countSamples, deleteSamples, loadSamples } from '../samples/store.js';
 import { SOURCE_URL, VERSION } from '../version.js';
+import { createDialog } from './dialog.js';
 import { download } from './download.js';
 import { h } from './dom.js';
 
@@ -19,7 +20,6 @@ const ISSUE_URL = `${SOURCE_URL}/issues/new?${new URLSearchParams({
   body: `Attach dartdog-pictures.json here, from the downloads of this device.\n\nVersion: ${VERSION}\nDarts, light and camera angle: `,
 })}`;
 
-/** `refresh` counts the pictures again. */
 export function createPictureSettings() {
   const checkbox = h('input', {
     type: 'checkbox',
@@ -74,17 +74,21 @@ export function createPictureSettings() {
     }
   }
 
+  const dialog = createDialog(
+    'Pictures of difficult darts',
+    {},
+    h('label', { class: 'switch' }, checkbox, 'Help improve DartDog'),
+    h('p', { class: 'note' }, EXPLANATION),
+    count,
+    h('div', { class: 'button-row' }, sendButton, deleteButton),
+    issueLink,
+    h('p', { class: 'note' }, SENDING),
+  );
   return {
-    element: h(
-      'div',
-      {},
-      h('label', {}, checkbox, 'Help improve DartDog'),
-      h('p', { class: 'note' }, EXPLANATION),
-      count,
-      h('div', { class: 'button-row' }, sendButton, deleteButton),
-      issueLink,
-      h('p', { class: 'note' }, SENDING),
-    ),
-    refresh: () => attempt(showCount),
+    element: dialog.element,
+    open() {
+      dialog.open();
+      attempt(showCount);
+    },
   };
 }
