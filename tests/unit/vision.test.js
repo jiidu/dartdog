@@ -178,6 +178,18 @@ test('crossed handles are rejected, default handles are accepted', () => {
   assert.ok(mappingFromHandles(defaultHandles(16 / 9), WIDTH, HEIGHT));
 });
 
+test('the default handles are round and inside the picture, also when it is upright', () => {
+  for (const aspectRatio of [16 / 9, 1, 9 / 16]) {
+    const handles = defaultHandles(aspectRatio);
+    const xs = handles.map(({ x }) => x);
+    const ys = handles.map(({ y }) => y);
+    const width = (Math.max(...xs) - Math.min(...xs)) * aspectRatio;
+    const height = Math.max(...ys) - Math.min(...ys);
+    assert.ok(Math.abs(width - height) < 1e-9);
+    assert.ok([...xs, ...ys].every((share) => share > 0 && share < 1));
+  }
+});
+
 test('warns only when the camera is straight in front', () => {
   const isStraight = (degrees) =>
     isTooStraight(

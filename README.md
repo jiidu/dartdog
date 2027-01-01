@@ -8,7 +8,7 @@
 A free, open source darts scoreboard for phones, tablets and computers.<br />
 Tap in your darts, or let a camera watch the board.
 
-**[Play now](https://jiidu.github.io/dartdog/)** · `v0.1.7-alpha` · By JP Hakoluoto
+**[Play now](https://jiidu.github.io/dartdog/)** · `v0.1.8-alpha` · By JP Hakoluoto
 
 [![Tests](https://github.com/jiidu/dartdog/actions/workflows/test.yml/badge.svg)](https://github.com/jiidu/dartdog/actions/workflows/test.yml)
 [![License: GPLv3](https://img.shields.io/badge/license-GPLv3-f58a1f.svg)](LICENSE)
@@ -209,6 +209,7 @@ directions, and some almost hang.
 | **0.1.5-alpha** | 77%         | 6%                   | 90%         | Reads the dart in two ways when two directions or lengths are possible, and asks if they disagree |
 | **0.1.6-alpha** | 77%         | 6%                   | 90%         | Same recognition; every view fits the screen without scrolling, and the camera has its own view   |
 | **0.1.7-alpha** | –           | –                    | –           | Zooms in on the board, asks less often; not measured with these darts yet                         |
+| **0.1.8-alpha** | –           | –                    | –           | Same recognition; the lines for marking the board stay round when the phone is turned             |
 
 _Wrong without asking_ is also from the real photos: there a smaller number is better.
 
@@ -264,6 +265,7 @@ row.
 |                 | Of the same darts, those that DartDog asks about                                                                                                                       | 60 drawn, each size       | 58%    | 15%    |
 |                 | Asks only when another field has a probability of 22%, 15% before: darts that it asks about                                                                            | 288 drawn                 | 26%    | 19%    |
 |                 | Of the same darts, wrong without asking                                                                                                                                | 288 drawn                 | 1%     | 2%     |
+| **0.1.8-alpha** | The lines for marking the board stay round when the phone is turned; the recognition is the same                                                                       | –                         | –      | –      |
 | _Left out_      | Learning during a game which way the darts lean: nearly the same every day, so it changed little                                                                       | 264 real photos           | 84%    | 84%    |
 
 The 207 real darts are from days that were kept apart while improving, except that ten darts that were not

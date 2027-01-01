@@ -1,6 +1,6 @@
 {
   "name": "dartdog",
-  "version": "0.1.7-alpha",
+  "version": "0.1.8-alpha",
   "description": "Free darts scoreboard for the browser, with automatic camera scoring, checkout suggestions and statistics",
   "keywords": [
     "darts",

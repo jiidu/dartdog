@@ -670,6 +670,35 @@ test('camera: a turned phone looks for the board again, whatever is shown', asyn
   await expect(score(page, 'Matti')).toHaveText('441');
 });
 
+test('camera: the lines stay round when the phone is turned and no board is found', async ({
+  page,
+}) => {
+  await useFakeCamera(page, false);
+  await startGame(page, 'Matti', 'Liisa');
+  await startCamera(page);
+  const status = page.locator('.camera-status');
+  /** Width of the marked board divided by its height, as seen in the picture. */
+  const shapeOfMarks = async () => {
+    await expect(status).toContainText('Board not found');
+    await press(page, 'Alignment done');
+    await expect(status).toContainText('Ready');
+    return page.evaluate(() => {
+      const saved = JSON.parse(localStorage.getItem('dartdog:calibration'));
+      const size = (key) => {
+        const values = saved.handles.map((handle) => handle[key]);
+        return Math.max(...values) - Math.min(...values);
+      };
+      return (size('x') * saved.ratio) / size('y');
+    });
+  };
+  expect(await shapeOfMarks()).toBeCloseTo(1, 2);
+  // Aligning again keeps the marks where they were, although the picture was zoomed.
+  await press(page, 'Align');
+  expect(await shapeOfMarks()).toBeCloseTo(1, 2);
+  await page.evaluate(() => window.turnPhone());
+  expect(await shapeOfMarks()).toBeCloseTo(1, 2);
+});
+
 test('entries by hand tick and vibrate until that is turned off', async ({ page }) => {
   await page.addInitScript(() => {
     window.ticks = 0;

@@ -17,10 +17,11 @@ export const CALIBRATION_MARKS = [
 
 /** Handle positions are fractions of the picture size, so any resolution can reuse them. */
 export function defaultHandles(aspectRatio) {
-  const RADIUS_OF_HEIGHT = 0.38;
+  const RADIUS_OF_SHORTER_SIDE = 0.38;
+  const radius = RADIUS_OF_SHORTER_SIDE * Math.min(1, aspectRatio);
   return CALIBRATION_MARKS.map(({ board }) => ({
-    x: 0.5 + ((board.x / RADIUS.doubleOuter) * RADIUS_OF_HEIGHT) / aspectRatio,
-    y: 0.5 + (board.y / RADIUS.doubleOuter) * RADIUS_OF_HEIGHT,
+    x: 0.5 + ((board.x / RADIUS.doubleOuter) * radius) / aspectRatio,
+    y: 0.5 + (board.y / RADIUS.doubleOuter) * radius,
   }));
 }
 
