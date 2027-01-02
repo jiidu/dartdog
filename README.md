@@ -332,6 +332,7 @@ npx playwright install            # once
 npm run test:e2e                  # the app in a browser, with a simulated camera
 npm run simulate                  # accuracy of the recognition, takes some minutes
 npm run format
+npm run lint                      # mistakes such as unused code and misspelt names
 ```
 
 - `js/match.js` replays a match from its list of darts; `js/games/` has the rules of each game
