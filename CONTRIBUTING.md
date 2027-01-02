@@ -16,7 +16,7 @@ Recognition improves most from real boards. Please tell in the issue:
 1. Fork the repository and branch from `dev`.
 2. `npm install`, then `npm start` and open <http://localhost:8080>.
 3. Make one logical change at a time and add a test for new logic.
-4. Run `npm run format`, `npm test` and `npm run test:e2e`.
+4. Run `npm run format`, `npm run lint`, `npm test` and `npm run test:e2e`.
 5. Open a pull request to `dev` and tell why the change is needed.
 
 The app has no build step and no runtime dependencies, and it should stay that way. List new files
