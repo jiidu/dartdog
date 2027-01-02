@@ -25,7 +25,7 @@ Tap in your darts, or let a camera watch the board.
 
 - **Three games:** X01, Cricket and Around the clock, with legs and sets for 1–8 players
 - **Checkout suggestions:** for example `T15 D20`, updated after every dart
-- **Camera scoring:** finds the board by itself, zooms in on it and scores the darts (experimental)
+- **Camera scoring:** finds the board by itself, zooms in on it and scores the darts; improved all the time
 - **Statistics for each player:** development curves, checkouts, doubles and tips on what to practise,
   with export to a spreadsheet
 - **Asks when unsure:** if a dart is next to a wire, the camera offers the likely scores to choose from
