@@ -12,6 +12,8 @@ Tap in your darts, or let a camera watch the board.
 
 [![Tests](https://github.com/jiidu/dartdog/actions/workflows/test.yml/badge.svg)](https://github.com/jiidu/dartdog/actions/workflows/test.yml)
 [![License: GPLv3](https://img.shields.io/badge/license-GPLv3-f58a1f.svg)](LICENSE)
+![Works offline](https://img.shields.io/badge/works-offline-f58a1f.svg)
+![Account: not needed](https://img.shields.io/badge/account-not%20needed-f58a1f.svg)
 
 </div>
 
